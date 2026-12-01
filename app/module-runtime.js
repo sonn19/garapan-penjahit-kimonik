@@ -1,4 +1,4 @@
-import {premium} from './theme.js';
+import {premium} from './theme.js?v=20261201-black1';
 
 // All modules share the shell's one SDK client, auth subscription and library cache.
 const libraries = new Map();
@@ -71,10 +71,10 @@ export async function createModule({definition, client, container, navigateHref,
   const host=document.createElement('section');
   host.className='feature-module';
   const root=host.attachShadow({mode:'open'});
-  root.adoptedStyleSheets=[sheet(definition.styles),...(definition.premium?[sheet(premium)]:[]),sheet(chrome)];
+  root.adoptedStyleSheets=[sheet(definition.styles),sheet(chrome),sheet(premium)];
   const body=document.createElement('div');body.className='km-module-body';body.innerHTML=definition.template;
   root.appendChild(body);container.appendChild(host);
-  let disposed=false,controller,dirty=false;
+  let disposed=false,controller,dirty=false,previousAnchor=null;
   root.addEventListener('input',()=>{dirty=true});
   root.addEventListener('change',()=>{dirty=true});
   root.addEventListener('reset',()=>{dirty=false});
@@ -148,5 +148,5 @@ export async function createModule({definition, client, container, navigateHref,
   }
   try { controller=definition.mount(context); bindInlineActions(); }
   catch(error){dispose();throw error;}
-  return {host,root,dispose,get dirty(){return dirty},stale:false,activate(anchor){host.hidden=false;if(anchor)root.getElementById(anchor)?.scrollIntoView();}};
+  return {host,root,dispose,get dirty(){return dirty},stale:false,activate(anchor){host.hidden=false;if(anchor){const target=root.getElementById(anchor);if(target?.tagName==='DETAILS')target.open=true;target?.scrollIntoView();}else if(previousAnchor)host.scrollTop=0;previousAnchor=anchor||null;}};
 }

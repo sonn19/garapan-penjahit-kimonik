@@ -44,6 +44,7 @@ async function setup(role, options = {}) {
     if(url.origin === backend) {
       if(request.method()==='OPTIONS') return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
       if(request.method()!=='GET'&&request.method()!=='HEAD')calls.push({path:url.pathname,body:request.postDataJSON()});
+      if(request.method()==='HEAD'&&url.pathname.endsWith('/garapan_setoran')&&options.approvalCount!=null)return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-expose-headers':'content-range','content-range':'0-0/'+options.approvalCount},body:''});
       const override=await options.backend?.(request,url);
       if(override!==undefined)return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(override)});
       let data = [];
@@ -87,6 +88,7 @@ async function setup(role, options = {}) {
   }
   async function menu(id) {
     await page.locator(`#app-nav a[data-route="${id}"]`).click();
+    await page.locator('#app-nav a[data-route="'+id+'"][aria-current="page"]').waitFor();
     const key=id==='audit'?'dashboard':id;
     const module=page.locator('section.feature-module[data-module="'+key+'"]:visible');
     await module.waitFor();
@@ -425,6 +427,37 @@ test('account reset sends only a password reset, without also changing username'
     const calls=t.calls.filter(c=>c.path.endsWith('/owner-create-account'));
     assert.equal(calls.length,1);
     assert.deepEqual(calls[0].body,{action:'reset_password',user_id:tailor.id,password:'fixture-new-password'});
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
+});
+
+test('black dashboard uses live-query results for active orders, paid totals, production and HPP coverage', async () => {
+  const now=new Date().toISOString();
+  const state={orders:[
+    {id:1,kode_order:'KIM-001',status:'BARU',status_pembayaran:'BARU',created_at:now,total:100000,customer:{nama:'Pelanggan A'},items:[{nama_produk:'Kimono',qty:1}]},
+    {id:2,kode_order:'KIM-002',status:'DIPROSES',status_pembayaran:'LUNAS',created_at:now,total:250000,customer:{nama:'Pelanggan B'},items:[]},
+    {id:3,kode_order:'KIM-003',status:'SELESAI',status_pembayaran:'LUNAS',created_at:now,total:500000,items:[]},
+    {id:4,kode_order:'KIM-004',status:'DIBATALKAN',status_pembayaran:'LUNAS',created_at:now,total:1000000,items:[]}
+  ],garapan_penjahit:[{id:1,jumlah:10,jumlah_selesai:4,status:'Diproses'},{id:2,jumlah:5,jumlah_selesai:5,status:'Selesai'}],master_produk:[{id:1},{id:2}],master_hpp_produk:[{produk_id:1}]};
+  const t=await setup('owner',{backend:fixtureBackend(state),approvalCount:3});
+  try {
+    await t.login('/admin.html#/dashboard');
+    const dashboard=t.page.locator('section.feature-module[data-module="dashboard"]');
+    await dashboard.locator('#summary-active').getByText('2',{exact:true}).waitFor();
+    assert.equal(await dashboard.locator('#summary-production').innerText(),'6');
+    assert.match(await dashboard.locator('#summary-revenue').innerText(),/750\.000/);
+    assert.equal(await dashboard.locator('#summary-hpp').innerText(),'1');
+    assert.equal(await dashboard.locator('#summary-approval').innerText(),'3');
+    assert.equal(await dashboard.locator('#summary-shipping').innerText(),'1');
+    assert.equal(await t.page.locator('#app-nav [aria-current="page"]').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(25, 27, 30)');
+    await t.menu('audit');
+    assert.equal(await dashboard.locator('#audit').evaluate(e=>e.open),true);
+    await t.menu('dashboard');
+    assert.equal(await dashboard.evaluate(e=>e.scrollTop),0);
+    if(process.env.KIMONIK_TEST_SCREENSHOTS)await t.page.screenshot({path:process.env.KIMONIK_TEST_SCREENSHOTS+'/kimonik-black-dashboard.png'});
+    await t.page.setViewportSize({width:390,height:844});
+    assert.equal(await dashboard.evaluate(e=>e.scrollWidth<=e.clientWidth+1),true);
+    if(process.env.KIMONIK_TEST_SCREENSHOTS)await t.page.screenshot({path:process.env.KIMONIK_TEST_SCREENSHOTS+'/kimonik-black-dashboard-mobile.png'});
     assert.deepEqual(t.errors,[]);
   } finally {await t.context.close();}
 });

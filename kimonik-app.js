@@ -1,4 +1,5 @@
-import {createModule} from './app/module-runtime.js';
+import {createModule} from './app/module-runtime.js?v=20261201-black1';
+import {iconMarkup} from './app/icons.js';
 
 // One document, one Supabase client, lazy ES-module controllers.
 (function () {
@@ -39,32 +40,36 @@ import {createModule} from './app/module-runtime.js';
   }
   function renderNav() {
     $('app-nav').replaceChildren();
-    for (const route of routes.filter(allowed)) {
-      const a = document.createElement('a');
-      a.href = urlFor(route);
-      a.dataset.route = route.id;
-      const icon = document.createElement('span');
-      icon.className = 'nav-icon';
-      icon.setAttribute('aria-hidden', 'true');
-      icon.textContent = route.icon;
-      a.append(icon, document.createTextNode(route.title));
-      $('app-nav').appendChild(a);
+    const groups=[['UTAMA',['dashboard','owner','order','produk']],['PRODUKSI',['penjahit','hpp','hpp-massal']],['KEUANGAN',['pembukuan','hpp-shopee','import-shopee']],['PENGATURAN',['akun','audit']]];
+    for(const [label,ids] of groups){
+      const visible=ids.map(id=>routes.find(r=>r.id===id)).filter(allowed);
+      if(!visible.length)continue;
+      const heading=document.createElement('p');heading.className='nav-section';heading.textContent=label;$('app-nav').appendChild(heading);
+      for(const route of visible){
+        const a=document.createElement('a');a.href=urlFor(route);a.dataset.route=route.id;
+        const icon=document.createElement('span');icon.className='nav-icon';icon.innerHTML=iconMarkup(route.id);
+        a.append(icon,document.createTextNode(route.title));$('app-nav').appendChild(a);
+      }
     }
     $('account-name').textContent = profile.nama || profile.username || 'Tim Kimonik';
     $('role-label').textContent = profile.role;
+    const name=profile.nama||profile.username||'Tim Kimonik';
+    $('sidebar-account-name').textContent=name;
+    $('sidebar-account-role').textContent=profile.role==='owner'?'Owner':profile.role==='admin'?'Admin':'Penjahit';
+    $('account-avatar').textContent=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   }
   const loaders = {
-    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-2'),
-    owner:()=>import('./app/modules/owner.js?v=20261201-2'),
-    order:()=>import('./app/modules/order.js?v=20261201-2'),
-    produk:()=>import('./app/modules/produk.js?v=20261201-2'),
-    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-2'),
-    hpp:()=>import('./app/modules/hpp.js?v=20261201-2'),
-    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-2'),
-    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-2'),
-    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-2'),
-    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-2'),
-    akun:()=>import('./app/modules/akun.js?v=20261201-2')
+    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-black1'),
+    owner:()=>import('./app/modules/owner.js?v=20261201-black1'),
+    order:()=>import('./app/modules/order.js?v=20261201-black1'),
+    produk:()=>import('./app/modules/produk.js?v=20261201-black1'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-black1'),
+    hpp:()=>import('./app/modules/hpp.js?v=20261201-black1'),
+    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-black1'),
+    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-black1'),
+    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-black1'),
+    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-black1'),
+    akun:()=>import('./app/modules/akun.js?v=20261201-black1')
   };
   function reportError(error) {
     $('route-notice').hidden=false;
