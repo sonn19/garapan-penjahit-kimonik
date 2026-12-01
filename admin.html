@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#292621">
+<title>Kimonik — Aplikasi</title>
+<link rel="icon" href="favicon.svg">
+<link rel="stylesheet" href="kimonik-app.css?v=20261201-1">
+<script src="kimonik-app-entry.js?v=20261201-1"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script defer src="kimonik-auth.js"></script>
+<script defer src="kimonik-app.js?v=20261201-1"></script>
+</head>
+<body>
+<section id="login-screen" class="login-screen">
+  <main class="login-card">
+    <a class="wordmark" href="index.html">KIMONIK</a>
+    <h1>Masuk Kimonik</h1>
+    <p class="muted">Kelola aktivitas Kimonik dalam satu tempat.</p>
+    <p id="session-status" role="status">Memeriksa sesi…</p>
+    <form id="login-form" hidden>
+      <label for="identifier">Username atau Email</label>
+      <input id="identifier" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button id="login-button" type="submit">Masuk</button>
+    </form>
+    <p id="login-error" class="error" role="alert"></p>
+    <button id="retry-session" type="button" class="secondary" hidden>Coba lagi</button>
+    <button id="reset-session" type="button" class="secondary" hidden>Keluar dari sesi ini</button>
+    <a class="back-store" href="index.html">Kembali ke toko ↗</a>
+  </main>
+</section>
+<div id="app-shell" hidden>
+  <button id="menu-shade" class="menu-shade" aria-label="Tutup menu" hidden></button>
+  <aside id="app-sidebar" class="app-sidebar" aria-label="Menu Kimonik">
+    <div class="sidebar-brand"><span class="wordmark">KIMONIK</span><span id="role-label" class="role-label"></span></div>
+    <nav id="app-nav" aria-label="Navigasi utama"></nav>
+    <a class="store-link" href="index.html" target="_blank" rel="noopener">Lihat toko ↗</a>
+  </aside>
+  <div class="workspace">
+    <header class="app-header">
+      <button id="menu-button" class="secondary menu-button" aria-controls="app-sidebar" aria-expanded="false" aria-label="Buka menu">☰</button>
+      <h1 id="page-title" tabindex="-1">Dashboard</h1>
+      <div class="account"><button id="refresh-module" class="secondary" title="Perbarui menu yang sedang dibuka">Perbarui</button><span id="account-name"></span><button id="logout-button" class="secondary">Keluar</button></div>
+    </header>
+    <main id="workspace-content" class="workspace-content">
+      <div id="route-notice" class="route-notice" role="alert" hidden></div>
+      <div id="module-status" class="module-status" role="status" hidden></div>
+      <div id="module-frames" class="module-frames"></div>
+    </main>
+  </div>
+</div>
+<noscript>Aktifkan JavaScript untuk menggunakan aplikasi Kimonik.</noscript>
+</body>
+</html>

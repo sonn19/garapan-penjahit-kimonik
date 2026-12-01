@@ -1,5 +1,6 @@
 (function(){
 'use strict';
+if(window.KimonikEmbedded)return;
 const links=[
 ['dashboard-admin.html','⌂','Dashboard','all'],
 ['dashboard-owner.html','▥','Dashboard Owner','owner'],
