@@ -1,10 +1,12 @@
-/* Persistent shell. Existing module documents keep their original business logic,
-   styles, print windows, exports, and Supabase authorization checks. */
+import {createModule} from './app/module-runtime.js';
+
+// One document, one Supabase client, lazy ES-module controllers.
 (function () {
   'use strict';
   const $ = id => document.getElementById(id);
   const {routes, resolve, base} = window.KimonikRoutes;
-  const frames = new Map();
+  const modules = new Map();
+  let navigation = 0;
   let db, profile = null, activeKey = null, revision = 0, checking = false;
   const home = () => profile?.role === 'penjahit' ? 'penjahit' : 'dashboard';
   const allowed = route => Boolean(profile && route.roles.includes(profile.role));
@@ -15,15 +17,16 @@
     $('menu-shade').hidden = true;
     $('menu-button').setAttribute('aria-expanded', 'false');
   }
-  function clearFrames() {
-    for (const item of frames.values()) clearTimeout(item.timer);
-    frames.clear();
-    $('module-frames').replaceChildren();
+  function clearModules() {
+    navigation++;
+    for (const item of modules.values()) item.dispose();
+    modules.clear();
+    $('module-content').replaceChildren();
     activeKey = null;
   }
   function showLogin(message = '') {
     revision++;
-    clearFrames();
+    clearModules();
     profile = null;
     closeMenu();
     $('app-shell').hidden = true;
@@ -50,77 +53,52 @@
     $('account-name').textContent = profile.nama || profile.username || 'Tim Kimonik';
     $('role-label').textContent = profile.role;
   }
-  function moduleStatus(item, error = false) {
-    if (item.key !== activeKey) return;
-    const status = $('module-status');
-    status.replaceChildren();
-    status.hidden = item.loaded && !error;
-    if (status.hidden) return;
-    status.textContent = error ? 'Menu belum dapat dimuat. Coba muat ulang menu ini.' : 'Memuat ' + item.title + '…';
-    if (error) {
-      const button = document.createElement('button');
-      button.textContent = 'Coba lagi';
-      button.onclick = () => {
-        item.loaded = false;
-        item.failed = false;
-        moduleStatus(item);
-        startTimer(item);
-        item.frame.src = item.src;
-      };
-      status.appendChild(button);
+  const loaders = {
+    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-2'),
+    owner:()=>import('./app/modules/owner.js?v=20261201-2'),
+    order:()=>import('./app/modules/order.js?v=20261201-2'),
+    produk:()=>import('./app/modules/produk.js?v=20261201-2'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-2'),
+    hpp:()=>import('./app/modules/hpp.js?v=20261201-2'),
+    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-2'),
+    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-2'),
+    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-2'),
+    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-2'),
+    akun:()=>import('./app/modules/akun.js?v=20261201-2')
+  };
+  function reportError(error) {
+    $('route-notice').hidden=false;
+    $('route-notice').textContent='Gagal: '+error.message;
+  }
+  async function openModule(route, search) {
+    const turn=++navigation;
+    const key=route.id==='audit'?'dashboard':route.id;
+    for(const item of modules.values())item.host.hidden=true;
+    activeKey=key;
+    const status=$('module-status');
+    let cached=modules.get(key);
+    if(cached?.stale&&!cached.dirty){cached.dispose();modules.delete(key);cached=null;}
+    if(cached?.stale){$('route-notice').hidden=false;$('route-notice').textContent='Data berubah di menu lain. Klik Perbarui untuk memuat data terbaru setelah menyimpan isian Anda.';}
+    if(cached){cached.activate(route.anchor);status.hidden=true;return;}
+    status.hidden=false;status.textContent='Memuat '+route.title+'…';
+    try {
+      const definition=await loaders[key]();
+      if(turn!==navigation||!allowed(route))return;
+      const item=await createModule({definition,client:db,container:$('module-content'),navigateHref,
+        refresh:()=>refreshModule(key),reportError,guard:()=>turn===navigation&&allowed(route)});
+      if(turn!==navigation||!allowed(route)){item.dispose();return;}
+      item.host.dataset.module=key;modules.set(key,item);item.activate(route.anchor);status.hidden=true;
+    } catch(error){
+      if(turn!==navigation)return;
+      status.textContent='Menu belum dapat dimuat. '+error.message;
+      const retry=document.createElement('button');retry.textContent='Coba lagi';
+      retry.onclick=()=>openModule(route,search);status.appendChild(retry);
     }
   }
-  function startTimer(item) {
-    clearTimeout(item.timer);
-    item.timer = setTimeout(() => {
-      item.failed = true;
-      moduleStatus(item, true);
-    }, 25000);
-  }
-  function scrollToRoute(item, route) {
-    // Do not change the child URL/history; only the shell owns menu history.
-    if (route.anchor) item.frame.contentDocument?.getElementById(route.anchor)?.scrollIntoView();
-    else if (item.lastRoute !== route.id) item.frame.contentWindow?.scrollTo(0, 0);
-    item.lastRoute = route.id;
-  }
-  function openModule(route, search) {
-    const key = route.file + search;
-    for (const item of frames.values()) item.frame.hidden = item.key !== key;
-    activeKey = key;
-    let item = frames.get(key);
-    if (!item) {
-      const frame = document.createElement('iframe');
-      frame.name = 'kimonik-module';
-      frame.title = route.title;
-      frame.className = 'module-frame';
-      const src = new URL(route.file + search, base).href;
-      item = {key, frame, src, title:route.title, loaded:false, failed:false, lastRoute:null};
-      frames.set(key, item);
-      frame.addEventListener('load', () => {
-        clearTimeout(item.timer);
-        // A network/404 page must not appear to be a successfully opened module.
-        try { item.loaded = Boolean(frame.contentWindow.KimonikEmbedded); }
-        catch (_) { item.loaded = false; }
-        item.failed = !item.loaded;
-        if (item.key === activeKey) {
-          moduleStatus(item, item.failed);
-          const current = readRoute();
-          if (item.loaded && current.route) scrollToRoute(item, current.route);
-        }
-      });
-      frame.addEventListener('error', () => {
-        clearTimeout(item.timer);
-        item.failed = true;
-        moduleStatus(item, true);
-      });
-      startTimer(item);
-      frame.src = src;
-      $('module-frames').appendChild(frame);
-    }
-    item.frame.hidden = false;
-    item.frame.title = route.title;
-    moduleStatus(item, item.failed);
-    if (item.loaded) scrollToRoute(item, route);
+  function refreshModule(key=activeKey) {
+    const item=modules.get(key);
+    if(item){item.dispose();modules.delete(key);}
+    if(key===activeKey){activeKey=null;renderRoute();}
   }
   function readRoute() {
     const raw = location.hash.slice(1).replace(/^\//, '');
@@ -180,7 +158,7 @@
       if (error) throw error;
       if (!data || !['owner','admin','penjahit'].includes(data.role)) throw Error('Akun ini tidak memiliki akses ke aplikasi Kimonik.');
       const changed = profile?.id !== data.id || profile?.role !== data.role;
-      if (changed) clearFrames();
+      if (changed) clearModules();
       profile = data;
       $('login-screen').hidden = true;
       $('app-shell').hidden = false;
@@ -224,13 +202,7 @@
     finally { $('login-button').disabled = false; }
   });
   $('refresh-module').onclick = () => {
-    const item = frames.get(activeKey);
-    if (!item || !confirm('Perbarui menu ini? Isian yang belum disimpan pada menu ini akan hilang.')) return;
-    item.loaded = false;
-    item.failed = false;
-    moduleStatus(item);
-    startTimer(item);
-    item.frame.contentWindow.location.reload();
+    if(activeKey && confirm('Perbarui menu ini? Isian yang belum disimpan pada menu ini akan hilang.'))refreshModule();
   };
   $('logout-button').onclick = logout;
   $('reset-session').onclick = logout;
@@ -261,14 +233,22 @@
   });
   try {
     if (!window.supabase) throw Error('Koneksi belum tersedia. Periksa internet Anda lalu coba lagi.');
-    db = supabase.createClient('https://ilxahxzrtzpzhnlskfns.supabase.co', 'sb_publishable_eetxbGhYGFLhJdXhiU2W0A_qG63dTyU');
+    db = supabase.createClient('https://ilxahxzrtzpzhnlskfns.supabase.co', 'sb_publishable_eetxbGhYGFLhJdXhiU2W0A_qG63dTyU', {global:{fetch:async (input,init)=>{
+      const response=await fetch(input,init);
+      const url=new URL(typeof input==='string'?input:input.url);
+      const method=(init?.method||'GET').toUpperCase();
+      const readRpc=['admin_get_orders','admin_get_pembayaran_penjahit','get_katalog_kimonik'];
+      const writes=method!=='GET'&&method!=='HEAD'&&((url.pathname.startsWith('/rest/v1/')&&!readRpc.includes(url.pathname.split('/').pop()))||(url.pathname.startsWith('/functions/v1/')&&!url.pathname.endsWith('/kimonik-login')));
+      if(response.ok&&writes)for(const [key,item] of modules)if(key!==activeKey)item.stale=true;
+      return response;
+    }}});
     db.auth.onAuthStateChange((event, session) => {
       // Run outside Supabase's auth lock; this callback must stay synchronous.
       if (event === 'SIGNED_OUT') {
         revision++;
         showLogin();
       } else if (event === 'SIGNED_IN' && profile && session?.user.id !== profile.id) {
-        clearFrames();
+        clearModules();
         setTimeout(restoreSession, 0);
       }
     });

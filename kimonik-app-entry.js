@@ -1,4 +1,4 @@
-/* Shared route table and bridge. Existing feature logic remains in its own document. */
+/* Shared route table and compatibility redirects. Features are native ES modules. */
 (function () {
   'use strict';
   const team = ['owner', 'admin'];
@@ -29,34 +29,5 @@
   window.KimonikRoutes = {routes, resolve, base:base.href};
   const current = resolve(location.href);
   if (!current) return; // The shell and public storefront do not redirect.
-  let shell;
-  try {
-    if (window.parent !== window && window.name === 'kimonik-module' &&
-        window.parent.location.origin === location.origin && window.parent.KimonikApp?.isShell) {
-      shell = window.parent.KimonikApp;
-    }
-  } catch (_) { /* Another origin cannot control this application. */ }
-  if (!shell) {
-    location.replace(new URL('admin.html', base).href + '#/' + current.route.id + current.search);
-    return;
-  }
-  window.KimonikEmbedded = true;
-  const style = document.createElement('style');
-  style.textContent = 'body{margin-left:0!important}body>header,#km-sidebar,#km-menu-toggle,#km-menu-shade,nav[aria-label="Navigasi Admin Kimonik"],nav[aria-label="Menu Owner"],#app>.nav,#logout,#logoutBtn,button[onclick="logout()"]{display:none!important}';
-  document.head.appendChild(style);
-  document.addEventListener('click', function (event) {
-    const a = event.target.closest('a[href]');
-    if (!a || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
-        event.shiftKey || event.altKey || a.hasAttribute('download') || (a.target && a.target !== '_self')) return;
-    const url = new URL(a.href, location.href);
-    if (!['http:', 'https:'].includes(url.protocol)) return;
-    if (resolve(url.href)) {
-      event.preventDefault();
-      shell.navigateHref(url.href);
-    } else if (url.pathname !== location.pathname || url.origin !== location.origin) {
-      // Customer forms, WhatsApp, and other destinations open beside the app.
-      a.target = '_blank';
-      a.rel = 'noopener noreferrer';
-    }
-  });
+  location.replace(new URL('admin.html', base).href + '#/' + current.route.id + current.search);
 })();

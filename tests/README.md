@@ -1,25 +1,25 @@
-Run the app-shell integration checks with Node.js and Playwright:
+Run the integration checks:
 
 ```sh
-npm install --no-save playwright
+npm ci
 npx playwright install chromium
-node --test tests/app-shell.test.cjs
+npm test
 ```
 
-The tests start a local server automatically. `KIMONIK_TEST_URL` can point to a different local test server. Set
-`KIMONIK_TEST_CHROMIUM` to use an installed Chromium executable and
-`KIMONIK_TEST_SDK` to use a local copy of the Supabase UMD SDK.
+The tests start a local server automatically. Optional settings:
 
-Backend calls are intercepted. The checks use fixture identities for owner,
-admin, and penjahit; no real account credentials or production data are used.
-They cover module navigation, links inside modules, retained form inputs,
-legacy links, browser history, role restrictions, mobile navigation, and logout.
-Unchanged XLSX/JsBarcode libraries and transaction mutations require separate
-end-to-end validation with authorized test data.
+- `KIMONIK_TEST_URL`: use an existing local server.
+- `KIMONIK_TEST_CHROMIUM`: path to an installed Chromium executable.
+- `KIMONIK_TEST_SDK`: local copy of the Supabase UMD SDK.
+- `KIMONIK_TEST_SCREENSHOTS`: directory for desktop/mobile test screenshots.
 
-The shell retains the existing feature documents in same-origin frames, loaded
-on demand and kept alive while navigating. This preserves each module's globals,
-forms, file inputs, exports and print popups without rewriting business logic.
-Only the outer app changes menu history. The original Supabase checks and RLS
-remain authoritative. Per-module refresh is explicit and warns before discarding
-its inputs. Reloading the whole browser still discards unsaved inputs.
+All backend requests are intercepted. Fixture accounts cover owner, admin and
+penjahit. No production credentials, transactions or database writes are used.
+The actual Supabase SDK, Excel reader and barcode renderer run in the browser.
+
+Coverage includes a single document and SDK client, lazy module loading, retained
+forms and file selections, history, role restrictions/revalidation, mobile menu,
+CSV export, order notes/status/payment/shipping payloads, label popup/barcode,
+versioned HPP, expenses, sewing assignments and weekly sewing payment payloads.
+Real email delivery, database triggers/RLS and physical label printing still need
+validation with an authorized staging backend and printer.

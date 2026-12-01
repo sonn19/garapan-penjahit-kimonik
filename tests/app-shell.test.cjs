@@ -37,11 +37,15 @@ async function setup(role, options = {}) {
   const jwt = [Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url'),Buffer.from(JSON.stringify({sub:id,exp:Math.floor(Date.now()/1000)+3600,role:'authenticated',aud:'authenticated'})).toString('base64url'),'test-signature'].join('.');
   const session = {access_token:jwt,refresh_token:'fixture-refresh',token_type:'bearer',expires_in:3600,expires_at:Math.floor(Date.now()/1000)+3600,user};
   let loginCount = 0;
-  const writes = [],errors = [];
+  const writes = [],errors = [],calls = [],requests = [];
   await context.route('**/*', async route => {
     const request = route.request(), url = new URL(request.url());
+    requests.push({url:url.href,type:request.resourceType(),method:request.method()});
     if(url.origin === backend) {
       if(request.method()==='OPTIONS') return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'*'}});
+      if(request.method()!=='GET'&&request.method()!=='HEAD')calls.push({path:url.pathname,body:request.postDataJSON()});
+      const override=await options.backend?.(request,url);
+      if(override!==undefined)return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(override)});
       let data = [];
       let status = 200;
       if(url.pathname.includes('/kimonik-login')) {
@@ -53,7 +57,7 @@ async function setup(role, options = {}) {
       else if(url.pathname.includes('/auth/v1/logout')) return route.fulfill({status:204,headers:{'access-control-allow-origin':'*'}});
       else if(url.pathname.includes('/rest/v1/profiles')) {
         data={id,nama:'Tim Uji',username:'fixture',role:options.roleRef?.value || role};
-        if(!url.searchParams.has('id')) data=[data];
+        if(!url.searchParams.has('id')) data=[data,...(options.people||[])];
       } else if(url.pathname.includes('/rest/v1/master_produk') && !url.pathname.includes('variasi')) data=[{id:1,nama_produk:'Produk Uji',nama_katalog:'Produk Uji',sku:'TEST-01',kategori:'Kimono',foto_url:null}];
       else if(url.pathname.includes('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
@@ -62,15 +66,16 @@ async function setup(role, options = {}) {
       return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
     }
     if(url.hostname === 'cdn.jsdelivr.net') {
-      if(url.pathname.includes('@supabase/supabase-js')) return route.fulfill({contentType:'application/javascript',body:sdk});
-      // XLSX/JsBarcode are loaded by the original modules; these tests do not
-      // exercise those unchanged external libraries or export production data.
-      return route.fulfill({contentType:'application/javascript',body:''});
+      if(url.pathname.includes('@supabase/supabase-js')) return route.fulfill({contentType:'application/javascript',body:sdk+';globalThis.__sdkClients=0;const _create=globalThis.supabase.createClient;globalThis.supabase.createClient=(...args)=>{globalThis.__sdkClients++;return _create(...args)};'});
+      if(url.pathname.includes('/xlsx@'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(require.resolve('xlsx/dist/xlsx.full.min.js'),'utf8')});
+      if(url.pathname.includes('/jsbarcode@'))return route.fulfill({contentType:'application/javascript',body:fs.readFileSync(require.resolve('jsbarcode/dist/JsBarcode.all.min.js'),'utf8')});
+      return route.abort();
     }
     if(url.origin === new URL(base).origin) return route.continue();
     return route.abort();
   });
   const page = await context.newPage();
+  page.setDefaultTimeout(6000);
   page.on('pageerror', e => errors.push(e.message));
   async function login(route = '/admin.html') {
     await page.goto(base+route);
@@ -82,23 +87,26 @@ async function setup(role, options = {}) {
   }
   async function menu(id) {
     await page.locator(`#app-nav a[data-route="${id}"]`).click();
-    const iframe=page.locator('iframe.module-frame:visible');
-    await iframe.waitFor();
+    const key=id==='audit'?'dashboard':id;
+    const module=page.locator('section.feature-module[data-module="'+key+'"]:visible');
+    await module.waitFor();
     await page.locator('#module-status').waitFor({state:'hidden'});
-    return iframe.contentFrame();
+    return module;
   }
-  return {context,page,login,menu,errors,writes,loginCount:()=>loginCount};
+  return {context,page,login,menu,errors,writes,calls,requests,loginCount:()=>loginCount};
 }
 test('owner: legacy entry, all menus, preserved inputs, shared audit, history and logout', async () => {
   const t=await setup('owner');
   try {
     await t.login('/master-katalog.html');
     assert.match(t.page.url(),/admin\.html#\/produk$/);
-    let product = t.page.frameLocator('iframe.module-frame:visible');
+    let product = t.page.locator('section.feature-module:visible');
     await product.locator('#app').waitFor({state:'visible'});
     await product.locator('#search').fill('draft yang disimpan');
+    const documentRequests=t.requests.filter(r=>r.type==='document').length;
     await t.menu('order');
     product=await t.menu('produk');
+    assert.equal(t.requests.filter(r=>r.type==='document').length,documentRequests);
     assert.equal(await product.locator('#search').inputValue(),'draft yang disimpan');
     assert.equal(t.loginCount(),1);
     assert.equal(await product.locator('#km-sidebar').count(),0);
@@ -107,15 +115,17 @@ test('owner: legacy entry, all menus, preserved inputs, shared audit, history an
       const app=frame.locator(id==='order'||id==='penjahit'?'#appPage':'#app');
       await app.waitFor({state:'visible'});
     }
-    assert.equal(await t.page.locator('iframe').count(),11);
+    assert.equal(await t.page.locator('section.feature-module').count(),11);
+    assert.equal(await t.page.locator('iframe').count(),0);
+    assert.equal(await t.page.evaluate(()=>globalThis.__sdkClients),1);
     await t.menu('hpp');
     // Links within a feature must use the outer router, not navigate its frame.
-    await t.page.frameLocator('iframe.module-frame:visible').getByRole('link',{name:'Buka Input HPP Massal'}).click();
+    await t.page.locator('section.feature-module:visible').getByRole('link',{name:'Buka Input HPP Massal'}).click();
     await t.page.waitForURL('**/admin.html#/hpp-massal');
     await t.page.goBack();
     await t.page.waitForURL('**/admin.html#/hpp');
     await t.menu('pembukuan');
-    const book=t.page.frameLocator('iframe.module-frame:visible');
+    const book=t.page.locator('section.feature-module:visible');
     await book.locator('#keterangan').fill('Draft pengeluaran');
     await t.menu('dashboard');
     if(process.env.KIMONIK_TEST_SCREENSHOTS) await t.page.screenshot({path:process.env.KIMONIK_TEST_SCREENSHOTS+'/kimonik-desktop.png'});
@@ -146,7 +156,7 @@ test('admin: owner routes are denied without loading owner modules', async () =>
     await t.login('/admin.html#/pembukuan');
     await t.page.waitForURL('**/admin.html#/dashboard');
     assert.equal(await t.page.locator('#app-nav a').count(),5);
-    assert.equal(await t.page.locator('iframe[src*="pembukuan"]').count(),0);
+    assert.equal(await t.page.locator('section.feature-module[data-module="pembukuan"]').count(),0);
     assert.match(await t.page.locator('#route-notice').innerText(),/tidak memiliki akses/);
     await t.menu('order');
     await t.menu('penjahit');
@@ -158,7 +168,7 @@ test('penjahit: original worker login remains supported and mobile menu works', 
   try {
     await t.login('/penjahit.html');
     assert.match(t.page.url(),/admin\.html#\/penjahit$/);
-    await t.page.frameLocator('iframe.module-frame:visible').locator('#penjahitPage').waitFor({state:'visible'});
+    await t.page.locator('section.feature-module:visible').locator('#penjahitPage').waitFor({state:'visible'});
     assert.equal(await t.page.locator('#app-nav a').count(),1);
     if(process.env.KIMONIK_TEST_SCREENSHOTS) await t.page.screenshot({path:process.env.KIMONIK_TEST_SCREENSHOTS+'/kimonik-mobile.png'});
     await t.page.locator('#menu-button').click();
@@ -179,17 +189,242 @@ test('role revalidation purges cached owner modules', async () => {
     roleRef.value='admin';
     await t.page.evaluate(()=>window.dispatchEvent(new Event('focus')));
     await t.page.waitForURL('**/admin.html#/dashboard');
-    assert.equal(await t.page.locator('iframe[src*="pembukuan"]').count(),0);
+    assert.equal(await t.page.locator('section.feature-module[data-module="pembukuan"]').count(),0);
     assert.equal(await t.page.locator('#app-nav a').count(),5);
     assert.deepEqual(t.errors,[]);
   } finally { await t.context.close(); }
 });
-test('business module sources are unchanged apart from their navigation bootstrap', () => {
-  const {execFileSync}=require('node:child_process');
-  const root=path.resolve(__dirname,'..');
-  for(const file of ['dashboard-admin.html','dashboard-owner.html','admin-order.html','master-katalog.html','penjahit.html','master-hpp.html','hpp-massal.html','hpp-shopee.html','import-shopee.html','pembukuan.html','manajemen-akun.html']) {
-    const before=execFileSync('git',['show','4e1cad8:'+file],{cwd:root,encoding:'utf8'});
-    const after=fs.readFileSync(path.join(root,file),'utf8').replace('<head><script src="kimonik-app-entry.js?v=20261201-1"></script>','<head>');
-    assert.equal(after,before,file+' business logic changed');
-  }
+
+function fixtureBackend(state) {
+  return async (request,url) => {
+    const body=request.method()==='GET'?null:request.postDataJSON();
+    const endpoint=url.pathname.split('/').pop();
+    if(endpoint==='admin_get_orders')return state.orders||[];
+    if(endpoint==='admin_update_order_note') {state.orders.find(o=>o.id===body.p_order_id).catatan_admin=body.p_catatan;return {success:true};}
+    if(endpoint==='admin_update_order_status') {state.orders.find(o=>o.id===body.p_order_id).status=body.p_status;return {success:true};}
+    if(endpoint==='admin_update_shipping') {Object.assign(state.orders.find(o=>o.id===body.p_order_id),{kurir:body.p_kurir,nomor_resi:body.p_nomor_resi,status:'DIKIRIM'});return {success:true};}
+    if(endpoint==='admin-verifikasi-pembayaran'){state.orders.find(o=>o.id===body.order_id).status_pembayaran='LUNAS';return {success:true,email_sent:false};}
+    if(endpoint==='owner-create-account')return {username:body.username,nama:body.nama,success:true};
+    if(!url.pathname.startsWith('/rest/v1/')||!Object.hasOwn(state,endpoint))return undefined;
+    let rows=state[endpoint];
+    const matches=row=>[...url.searchParams].every(([key,value])=>{
+      if(value.startsWith('eq.'))return String(row[key])===value.slice(3);
+      if(value.startsWith('neq.'))return String(row[key])!==value.slice(4);
+      return true;
+    });
+    if(request.method()==='POST') {
+      for(const input of Array.isArray(body)?body:[body]) {
+        const row={id:rows.length+100,...input};
+        if(endpoint==='master_hpp_produk'){row.total_hpp=row.biaya_bahan+row.biaya_jahit+row.biaya_aksesoris+row.biaya_lainnya;row.berlaku_mulai=new Date().toISOString();}
+        rows.push(row);
+      }
+      return [];
+    }
+    if(request.method()==='PATCH'){for(const row of rows.filter(matches))Object.assign(row,body);return [];}
+    if(request.method()==='DELETE'){state[endpoint]=rows.filter(row=>!matches(row));return [];}
+    rows=rows.filter(matches);
+    return request.headers().accept?.includes('vnd.pgrst.object')?(rows[0]||null):rows;
+  };
+}
+
+test('order controller: dynamic buttons, notes, payment verification, status, shipping and print popup', async () => {
+  const state={orders:[{id:7,kode_order:'KIM-TEST-007',status:'BARU',status_pembayaran:'BARU',total_bayar:250000,subtotal:250000,ongkir:0,created_at:new Date().toISOString(),customer:{nama:'Pelanggan Uji',alamat:'Alamat Uji',whatsapp:'0800000000'},items:[{nama_produk:'Produk Uji',qty:1,harga:250000,subtotal:250000}]}]};
+  const t=await setup('owner',{backend:fixtureBackend(state)});
+  try {
+    await t.login('/admin.html#/order');
+    const order=t.page.locator('section.feature-module:visible');
+    await order.getByRole('button',{name:'Catatan',exact:true}).click();
+    await order.locator('#adminNote').fill('Catatan simulasi');
+    await order.getByRole('button',{name:'Simpan Catatan',exact:true}).click();
+    await order.locator('#noteModal').waitFor({state:'hidden'});
+    assert.equal(state.orders[0].catatan_admin,'Catatan simulasi');
+    t.page.once('dialog',d=>d.accept());
+    await order.getByRole('button',{name:'Tandai Lunas',exact:true}).click();
+    await order.getByRole('button',{name:'Tandai Lunas',exact:true}).waitFor({state:'hidden'});
+    await order.getByRole('button',{name:'Proses Order',exact:true}).click();
+    await order.getByRole('button',{name:'Input Resi',exact:true}).click();
+    await order.locator('#shippingResi').fill('TEST123456');
+    await order.locator('#shippingCourier').fill('JNT');
+    await order.getByRole('button',{name:'Simpan & Tandai Dikirim',exact:true}).click();
+    await order.locator('#shippingModal').waitFor({state:'hidden'});
+    assert.equal(state.orders[0].nomor_resi,'TEST123456');
+    const popupEvent=t.page.waitForEvent('popup');
+    await order.getByRole('button',{name:'Cetak Label 10×15',exact:true}).click();
+    const popup=await popupEvent;popup.setDefaultTimeout(6000);await popup.waitForLoadState();
+    assert.match(await popup.locator('body').innerText(),/TEST123456/);
+    assert.equal(await popup.getByRole('button',{name:'Cetak Label 10×15'}).count(),1);
+    await popup.locator('#resiBarcode rect').first().waitFor({state:'attached'});
+    await popup.close();
+    const write=t.calls.find(c=>c.path.endsWith('/admin_update_shipping'));
+    assert.deepEqual(write.body,{p_order_id:7,p_kurir:'JNT',p_nomor_resi:'TEST123456'});
+    assert.deepEqual(t.errors,[]);
+    assert.equal(await t.page.locator('#route-notice').isVisible(),false);
+  } finally {await t.context.close();}
+});
+
+test('HPP and bookkeeping: versioned costs and expense forms use the original database payloads', async () => {
+  const state={master_hpp_produk:[],pembukuan_pengeluaran:[]};
+  const t=await setup('owner',{backend:fixtureBackend(state)});
+  try {
+    await t.login('/admin.html#/hpp');
+    const hpp=t.page.locator('section.feature-module:visible');
+    await hpp.locator('#product').selectOption('1');
+    await hpp.locator('#history').getByText('Belum ada HPP. Silakan isi dan simpan.').waitFor();
+    for(const [key,value] of Object.entries({bahan:'70000',jahit:'25000',aksesoris:'3000',lainnya:'2000'}))await hpp.locator('#'+key).fill(value);
+    assert.equal(await hpp.locator('#total').innerText(),'Rp100.000');
+    t.page.once('dialog',d=>d.accept());
+    await hpp.locator('#saveBtn').click();
+    await hpp.locator('#status').getByText('Versi HPP baru berhasil disimpan.').waitFor();
+    assert.equal(state.master_hpp_produk[0].total_hpp,100000);
+    const book=await t.menu('pembukuan');
+    await book.locator('#kategori').selectOption('Operasional');
+    await book.locator('#nominal').fill('15000');
+    await book.locator('#keterangan').fill('Pengeluaran simulasi');
+    await book.locator('#saveBtn').click();
+    await book.locator('#txBody').getByText('Pengeluaran simulasi').waitFor();
+    assert.equal(state.pembukuan_pengeluaran[0].nominal,15000);
+    assert.equal(await book.locator('#keterangan').inputValue(),'');
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
+});
+
+test('penjahit controller: inline create/edit buttons remain scoped to native module DOM', async () => {
+  const tailor={id:'22222222-2222-4222-8222-222222222222',nama:'Penjahit Uji',role:'penjahit'};
+  const state={garapan_penjahit:[],garapan_setoran:[],garapan_pembayaran:[]};
+  const t=await setup('owner',{backend:fixtureBackend(state),people:[tailor]});
+  try {
+    await t.login('/admin.html#/penjahit');
+    const sewing=t.page.locator('section.feature-module:visible');
+    await sewing.locator('#addPenjahitSelect').selectOption(tailor.id);
+    await sewing.locator('#addProduk').fill('Kimono Simulasi');
+    await sewing.locator('#addJumlah').fill('10');
+    await sewing.locator('#addHarga').fill('20000');
+    await sewing.getByRole('button',{name:'Tambah Garapan',exact:true}).click();
+    await sewing.getByText('Garapan berhasil ditambahkan.',{exact:true}).waitFor();
+    assert.equal(state.garapan_penjahit[0].jumlah,10);
+    assert.equal(state.garapan_penjahit[0].penjahit_user_id,tailor.id);
+    await sewing.getByRole('button',{name:'Edit',exact:true}).click();
+    await sewing.locator('#editModal').waitFor({state:'visible'});
+    await sewing.locator('#editModal [data-km-click="closeEditModal()"]').click();
+    await sewing.locator('#editModal').waitFor({state:'hidden'});
+    assert.deepEqual(t.errors,[]);
+    assert.equal(await t.page.locator('#route-notice').isVisible(),false);
+  } finally {await t.context.close();}
+});
+
+test('Shopee: real Excel reader, preview and saved Qty remain intact across menu changes', async () => {
+  const XLSX=require('xlsx');
+  const workbook=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook,XLSX.utils.aoa_to_sheet([
+    ['', 'Lihat berdasarkan', 'No. Pesanan', '', 'SKU', 'Produk', 'Qty'],
+    ['', 'Sku', 'SHP-TEST-01', '', 'TEST-01', 'Produk Uji', 2]
+  ]),'Penghasilan');
+  const buffer=XLSX.write(workbook,{type:'buffer',bookType:'xlsx'});
+  const backend=async(request,url)=>{
+    if(url.pathname.endsWith('/simpan_item_shopee'))return {items_tersimpan:request.postDataJSON().p_items.length};
+  };
+  const t=await setup('owner',{backend});
+  try {
+    await t.login('/admin.html#/hpp-shopee');
+    const shopee=t.page.locator('section.feature-module:visible');
+    await shopee.locator('#app').waitFor({state:'visible'});
+    await shopee.locator('#file').setInputFiles({name:'fixture.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer});
+    await shopee.locator('#preview').getByText('1 item dari 1 baris SKU.',{exact:false}).waitFor();
+    await t.menu('dashboard');
+    await t.menu('hpp-shopee');
+    assert.equal(await shopee.locator('#file').evaluate(e=>e.files[0].name),'fixture.xlsx');
+    await shopee.locator('#save').click();
+    await shopee.locator('#saveMsg').getByText('1 item disimpan.',{exact:false}).waitFor();
+    assert.deepEqual(t.calls.find(c=>c.path.endsWith('/simpan_item_shopee')).body,{p_items:[{no_pesanan:'SHP-TEST-01',nama_produk_shopee:'Produk Uji',sku_shopee:'TEST-01',jumlah:2}]});
+    await t.menu('import-shopee');
+    assert.equal(t.requests.filter(r=>r.url.includes('/xlsx@')).length,1);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
+});
+
+test('owner payments: weekly sewing totals use the existing payment table and period', async () => {
+  const tailor={id:'22222222-2222-4222-8222-222222222222',nama:'Penjahit Uji',role:'penjahit'};
+  const state={garapan_penjahit:[{id:100,produk:'Kimono Uji',jumlah:10,jumlah_selesai:5,harga_per_pcs:20000,penjahit:tailor.nama,penjahit_user_id:tailor.id,status:'Diproses'}],garapan_setoran:[{id:200,garapan_id:100,status:'Disetujui',user_id:tailor.id,jumlah_diajukan:5,approved_at:new Date().toISOString()}],garapan_pembayaran:[]};
+  const t=await setup('owner',{backend:fixtureBackend(state),people:[tailor]});
+  try {
+    await t.login('/admin.html#/penjahit');
+    const sewing=t.page.locator('section.feature-module:visible');
+    await sewing.getByRole('button',{name:'TOTALAN MINGGUAN',exact:true}).click();
+    await sewing.locator('#totalanContent').getByRole('button',{name:'Bayar',exact:true}).click();
+    await sewing.locator('#paymentModal').waitFor({state:'visible'});
+    assert.equal(await sewing.locator('#paymentAmount').inputValue(),'100000');
+    await sewing.locator('#paymentNote').fill('Pembayaran simulasi');
+    await sewing.getByRole('button',{name:'Simpan Pembayaran',exact:true}).click();
+    await sewing.locator('#paymentModal').waitFor({state:'hidden'});
+    const payment=state.garapan_pembayaran[0];
+    assert.equal(payment.penjahit_user_id,tailor.id);
+    assert.equal(payment.jumlah_dibayar,100000);
+    assert.equal(payment.paid_by,id);
+    assert.match(payment.periode_mulai,/^\d{4}-\d{2}-\d{2}$/);
+    assert.match(payment.periode_selesai,/^\d{4}-\d{2}-\d{2}$/);
+    assert.deepEqual(t.errors,[]);
+    assert.equal(await t.page.locator('#route-notice').isVisible(),false);
+  } finally {await t.context.close();}
+});
+
+test('cross-menu changes refresh clean views while preserving unsaved expense drafts', async () => {
+  const state={master_hpp_produk:[],pembukuan_pengeluaran:[]};
+  const t=await setup('owner',{backend:fixtureBackend(state)});
+  try {
+    await t.login('/admin.html#/pembukuan');
+    const book=t.page.locator('section.feature-module[data-module="pembukuan"]');
+    await book.locator('#keterangan').fill('Draft tetap disimpan');
+    const hpp=await t.menu('hpp');
+    await hpp.locator('#product').selectOption('1');
+    await hpp.locator('#history').getByText('Belum ada HPP. Silakan isi dan simpan.').waitFor();
+    await hpp.locator('#bahan').fill('90000');
+    t.page.once('dialog',d=>d.accept());
+    await hpp.locator('#saveBtn').click();
+    await hpp.locator('#status').getByText('Versi HPP baru berhasil disimpan.').waitFor();
+    await t.menu('pembukuan');
+    assert.equal(await book.locator('#keterangan').inputValue(),'Draft tetap disimpan');
+    assert.match(await t.page.locator('#route-notice').innerText(),/Data berubah di menu lain/);
+    t.page.once('dialog',d=>d.accept());
+    await t.page.locator('#refresh-module').click();
+    await book.locator('#app').waitFor({state:'visible'});
+    assert.equal(await book.locator('#keterangan').inputValue(),'');
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
+});
+
+test('product editor saves catalog and SKU through the shared client', async () => {
+  const state={master_produk:[{id:1,nama_produk:'Produk Uji',nama_katalog:'Produk Uji',sku:'TEST-01',harga_jual:150000}],master_produk_variasi:[]};
+  const t=await setup('owner',{backend:fixtureBackend(state)});
+  try {
+    await t.login('/admin.html#/produk');
+    const product=t.page.locator('section.feature-module:visible');
+    await product.locator('#rows').getByRole('button',{name:'Edit',exact:true}).click();
+    await product.locator('#nama').fill('Kimono Simulasi');
+    await product.locator('#skuProduk').fill('KIM-UJI');
+    await product.locator('#save').click();
+    await product.locator('#saveStatus').getByText('Perubahan berhasil disimpan.').waitFor();
+    assert.equal(state.master_produk[0].nama_katalog,'Kimono Simulasi');
+    assert.equal(state.master_produk[0].sku,'KIM-UJI');
+    assert.equal(await t.page.evaluate(()=>globalThis.__sdkClients),1);
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
+});
+
+test('account reset sends only a password reset, without also changing username', async () => {
+  const tailor={id:'22222222-2222-4222-8222-222222222222',nama:'Penjahit Uji',username:'tailor_fixture',role:'penjahit'};
+  const t=await setup('owner',{backend:fixtureBackend({}),people:[tailor]});
+  const prompts=[];
+  try {
+    await t.login('/admin.html#/akun');
+    const accounts=t.page.locator('section.feature-module:visible');
+    t.page.on('dialog',async dialog=>{prompts.push(dialog.message());await dialog.accept('fixture-new-password');});
+    await accounts.locator('[data-action="reset_password"]').click();
+    await accounts.locator('#status').getByText('Password berhasil direset').waitFor();
+    assert.equal(prompts.length,1);
+    assert.match(prompts[0],/Password baru/);
+    const calls=t.calls.filter(c=>c.path.endsWith('/owner-create-account'));
+    assert.equal(calls.length,1);
+    assert.deepEqual(calls[0].body,{action:'reset_password',user_id:tailor.id,password:'fixture-new-password'});
+    assert.deepEqual(t.errors,[]);
+  } finally {await t.context.close();}
 });

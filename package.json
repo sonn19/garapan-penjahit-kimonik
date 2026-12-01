@@ -1,0 +1,18 @@
+{
+  "name": "kimonik-app",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Kimonik admin SPA",
+  "scripts": {
+    "test": "node --test tests/app-shell.test.cjs",
+    "migrate:admin": "node scripts/migrate-admin.cjs"
+  },
+  "devDependencies": {
+    "acorn": "^8.19.0",
+    "jsbarcode": "^3.11.6",
+    "linkedom": "^0.18.15",
+    "playwright": "^1.62.1",
+    "xlsx": "^0.18.5"
+  }
+}
