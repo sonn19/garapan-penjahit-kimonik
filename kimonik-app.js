@@ -1,4 +1,4 @@
-import {createModule} from './app/module-runtime.js?v=20261201-black1';
+import {createModule} from './app/module-runtime.js?v=20261201-fix1';
 import {iconMarkup} from './app/icons.js';
 
 // One document, one Supabase client, lazy ES-module controllers.
@@ -40,7 +40,7 @@ import {iconMarkup} from './app/icons.js';
   }
   function renderNav() {
     $('app-nav').replaceChildren();
-    const groups=[['UTAMA',['dashboard','owner','order','produk']],['PRODUKSI',['penjahit','hpp','hpp-massal']],['KEUANGAN',['pembukuan','hpp-shopee','import-shopee']],['PENGATURAN',['akun','audit']]];
+    const groups=[['UTAMA',['dashboard','owner','order','produk']],['PRODUKSI',['penjahit']],['HPP',['hpp','hpp-massal','hpp-shopee']],['KEUANGAN',['pembukuan','import-shopee']],['PENGATURAN',['akun','audit','cadangan']]];
     for(const [label,ids] of groups){
       const visible=ids.map(id=>routes.find(r=>r.id===id)).filter(allowed);
       if(!visible.length)continue;
@@ -59,17 +59,18 @@ import {iconMarkup} from './app/icons.js';
     $('account-avatar').textContent=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   }
   const loaders = {
-    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-black1'),
-    owner:()=>import('./app/modules/owner.js?v=20261201-black1'),
-    order:()=>import('./app/modules/order.js?v=20261201-black1'),
-    produk:()=>import('./app/modules/produk.js?v=20261201-black1'),
-    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-black1'),
-    hpp:()=>import('./app/modules/hpp.js?v=20261201-black1'),
-    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-black1'),
-    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-black1'),
-    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-black1'),
-    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-black1'),
-    akun:()=>import('./app/modules/akun.js?v=20261201-black1')
+    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-fix1'),
+    owner:()=>import('./app/modules/owner.js?v=20261201-fix1'),
+    order:()=>import('./app/modules/order.js?v=20261201-fix1'),
+    produk:()=>import('./app/modules/produk.js?v=20261201-fix1'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-fix1'),
+    hpp:()=>import('./app/modules/hpp.js?v=20261201-fix1'),
+    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-fix1'),
+    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-fix1'),
+    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-fix1'),
+    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-fix1'),
+    cadangan:()=>import('./app/modules/cadangan.js?v=20261201-fix1'),
+    akun:()=>import('./app/modules/akun.js?v=20261201-fix1')
   };
   function reportError(error) {
     $('route-notice').hidden=false;
@@ -242,7 +243,7 @@ import {iconMarkup} from './app/icons.js';
       const response=await fetch(input,init);
       const url=new URL(typeof input==='string'?input:input.url);
       const method=(init?.method||'GET').toUpperCase();
-      const readRpc=['admin_get_orders','admin_get_pembayaran_penjahit','get_katalog_kimonik'];
+      const readRpc=['kimonik_kelengkapan_hpp','admin_get_orders','admin_get_pembayaran_penjahit','get_katalog_kimonik'];
       const writes=method!=='GET'&&method!=='HEAD'&&((url.pathname.startsWith('/rest/v1/')&&!readRpc.includes(url.pathname.split('/').pop()))||(url.pathname.startsWith('/functions/v1/')&&!url.pathname.endsWith('/kimonik-login')));
       if(response.ok&&writes)for(const [key,item] of modules)if(key!==activeKey)item.stale=true;
       return response;

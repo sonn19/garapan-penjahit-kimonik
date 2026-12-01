@@ -1,10 +1,17 @@
+import {fetchAllRows} from '../data.js?v=20261201-fix1';
 // Migrated from penjahit.html; business operations retain their existing payloads.
-export const template = "\n\n<header id=\"header\" class=\"hidden\">\n\n<div class=\"header-inner\">\n\n<div>\n\n<div class=\"brand\">\nGarapan Penjahit Kimonik\n</div>\n\n<div style=\"font-size:11px;opacity:.65;margin-top:3px\">\nV42\n</div>\n\n</div>\n\n<div class=\"header-user\">\n\n<div id=\"userName\">-</div>\n<div id=\"userRole\">-</div>\n\n</div>\n\n</div>\n\n</header>\n\n\n<main class=\"container\">\n\n\n<section id=\"loginPage\">\n\n<div class=\"login-box\">\n\n<h2>Garapan Penjahit Kimonik</h2>\n\n<p style=\"color:var(--muted);font-size:13px\">\nSilakan masuk untuk mengakses garapan.\n</p>\n\n<div class=\"field\">\n\n<label>Username atau Email</label>\n\n<input id=\"loginEmail\" type=\"text\" autocomplete=\"username\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Password</label>\n\n<input id=\"loginPassword\" type=\"password\" autocomplete=\"current-password\">\n\n</div>\n\n\n<button class=\"btn\" style=\"width:100%\" onclick=\"login()\">\n\nMasuk\n\n</button>\n\n<div id=\"loginError\" style=\"color:var(--danger);font-size:13px;margin-top:12px\">\n</div>\n\n</div>\n\n</section>\n\n\n\n<section id=\"appPage\" class=\"hidden\">\n\n\n<div class=\"toolbar\">\n\n<button class=\"btn small\" onclick=\"loadAll()\">\n\nRefresh\n\n</button>\n\n<button class=\"btn secondary small\" onclick=\"logout()\">\n\nKeluar\n\n</button>\n\n</div>\n\n\n\n<!-- =====================================================\n     ADMIN\n===================================================== -->\n\n<section id=\"adminPage\" class=\"hidden\">\n\n\n<h2>Approval</h2>\n\n<div class=\"notice\">\n\nSetoran dari penjahit yang sudah selesai akan muncul di sini\nuntuk diperiksa dan disetujui Admin.\n\n</div>\n\n\n<h3 class=\"section-title\" style=\"margin-top:12px\">\n\nSetoran Menunggu Approval\n\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"adminSetoranSearch\" placeholder=\"Cari produk, SKU, penjahit...\" oninput=\"adminSetoranPage=1;renderAdminSetoran()\">\n\n<select id=\"adminSetoranFilter\" onchange=\"adminSetoranPage=1;renderAdminSetoran()\">\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n<option value=\"all\">\nSemua Status\n</option>\n\n<option value=\"Disetujui\">\nDisetujui\n</option>\n\n<option value=\"Ditolak\">\nDitolak\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"adminSetoran\"></div>\n\n\n\n<h2 class=\"section-title\">\nDashboard Admin\n</h2>\n\n\n<div class=\"stats\">\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nTotal Garapan\n</div>\n\n<div class=\"stat-value\" id=\"statGarapan\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nTotal Order\n</div>\n\n<div class=\"stat-value\" id=\"statOrder\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nSudah Selesai\n</div>\n\n<div class=\"stat-value\" id=\"statSelesai\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nMenunggu Approval\n</div>\n\n<div class=\"stat-value\" id=\"statPending\">\n0\n</div>\n\n</div>\n\n\n</div>\n\n\n\n<div class=\"stats money-stats\">\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nTotal Upah Periode Ini\n</div>\n\n<div class=\"stat-value\" id=\"statUpah\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Dibayar\n</div>\n\n<div class=\"stat-value money-positive\" id=\"statDibayar\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSisa Pembayaran\n</div>\n\n<div class=\"stat-value money-warning\" id=\"statSisa\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nPeriode\n</div>\n\n<div class=\"stat-value\" id=\"statPeriode\" style=\"font-size:15px\">\n-\n</div>\n\n</div>\n\n\n</div>\n\n\n\n<div style=\"margin-bottom:20px\">\n\n<button class=\"btn blue total-btn\" onclick=\"openTotalanMingguan()\">\n\nTOTALAN MINGGUAN\n\n</button>\n\n</div>\n\n\n\n<div class=\"card\">\n\n<h3>\nTambah Garapan\n</h3>\n\n\n<div class=\"field\">\n\n<label>Produk</label>\n\n<input id=\"addProduk\" placeholder=\"Contoh: Kemeja Tenun\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>SKU</label>\n\n<input id=\"addSku\" placeholder=\"SKU\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Jumlah</label>\n\n<input id=\"addJumlah\" type=\"number\" min=\"1\" placeholder=\"Contoh: 10\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Harga / pcs</label>\n\n<input id=\"addHarga\" type=\"number\" min=\"0\" placeholder=\"Contoh: 25000\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Pilih Penjahit</label>\n\n<select id=\"addPenjahitSelect\">\n\n<option value=\"\">\nMemuat daftar penjahit...\n</option>\n\n</select>\n\n<div style=\"color:var(--muted);font-size:11px;margin-top:5px\">\n\nNama penjahit diambil otomatis dari akun dengan role penjahit.\n\n</div>\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Tanggal Kirim</label>\n\n<input id=\"addTanggal\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Target Selesai</label>\n\n<input id=\"addTarget\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Catatan</label>\n\n<textarea id=\"addCatatan\" rows=\"3\" placeholder=\"Catatan untuk penjahit...\"></textarea>\n\n</div>\n\n\n<button class=\"btn\" onclick=\"tambahGarapan()\">\n\nTambah Garapan\n\n</button>\n\n</div>\n\n\n\n<h3 class=\"section-title\">\nDaftar Garapan\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"adminGarapanSearch\" placeholder=\"Cari produk, SKU, penjahit...\" oninput=\"adminGarapanPage=1;renderAdminGarapan()\">\n\n\n<select id=\"adminGarapanFilter\" onchange=\"adminGarapanPage=1;renderAdminGarapan()\">\n\n<option value=\"all\">\nSemua Status\n</option>\n\n<option value=\"Dikirim\">\nDikirim\n</option>\n\n<option value=\"Diproses\">\nDiproses\n</option>\n\n<option value=\"Selesai\">\nSelesai\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"adminGarapan\"></div>\n\n\n</section>\n\n\n\n\n<!-- =====================================================\n     PENJAHIT\n===================================================== -->\n\n<section id=\"penjahitPage\" class=\"hidden\">\n\n\n<!-- 1. RIWAYAT SETORAN -->\n\n<h2>\nRiwayat Setoran\n</h2>\n\n\n<div id=\"penjahitApprovalNotice\"></div>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitSetoranSearch\" placeholder=\"Cari produk atau SKU...\" oninput=\"penjahitSetoranPage=1;renderPenjahitSetoran()\">\n\n\n<select id=\"penjahitSetoranFilter\" onchange=\"penjahitSetoranPage=1;renderPenjahitSetoran()\">\n\n<option value=\"all\">\nSemua Status\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n<option value=\"Disetujui\">\nDisetujui\n</option>\n\n<option value=\"Ditolak\">\nDitolak\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitSetoran\"></div>\n\n\n\n<!-- 2. RIWAYAT PEMBAYARAN -->\n\n<h3 class=\"section-title\">\nRiwayat Pembayaran\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitPembayaranSearch\" placeholder=\"Cari periode atau catatan...\" oninput=\"penjahitPembayaranPage=1;renderPenjahitPembayaran()\">\n\n\n<select id=\"penjahitPembayaranFilter\" onchange=\"penjahitPembayaranPage=1;renderPenjahitPembayaran()\">\n\n<option value=\"all\">\nSemua\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitPembayaran\"></div>\n\n\n\n<!-- 3. DASHBOARD PENGHASILAN -->\n\n<h3 class=\"section-title\">\nDashboard Penghasilan\n</h3>\n\n\n<div class=\"period-box\">\n\n<strong>Periode:</strong>\n\n<span id=\"penjahitPeriod\">\n-\n</span>\n\n<br>\n\n<span style=\"color:var(--muted)\">\n\nPenghasilan dihitung dari setoran yang sudah disetujui Admin.\n\n</span>\n\n</div>\n\n\n<div class=\"stats money-stats\">\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Setor\n</div>\n\n<div class=\"stat-value\" id=\"penjahitSudahSetor\">\n0 pcs\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Cair\n</div>\n\n<div class=\"stat-value money-positive\" id=\"penjahitSudahCair\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nBelum Cair\n</div>\n\n<div class=\"stat-value money-warning\" id=\"penjahitBelumCair\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nTotal Penghasilan\n</div>\n\n<div class=\"stat-value\" id=\"penjahitTotalPenghasilan\">\nRp0\n</div>\n\n</div>\n\n\n</div>\n\n\n<div class=\"notice\">\n\nPenjahit bisa setor sebagian. Contoh:\n<strong>order 10 pcs</strong>,\nbisa setor <strong>5 pcs</strong> terlebih dahulu.\n\nSetelah disetujui Admin, sisa 5 pcs bisa disetor lagi.\n\n</div>\n\n\n\n<!-- 4. GARAPAN SAYA -->\n\n<h3 class=\"section-title\">\nGarapan Saya\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitGarapanSearch\" placeholder=\"Cari produk atau SKU...\" oninput=\"penjahitGarapanPage=1;renderPenjahitGarapan()\">\n\n\n<select id=\"penjahitGarapanFilter\" onchange=\"penjahitGarapanPage=1;renderPenjahitGarapan()\">\n\n<option value=\"all\">\nSemua Status\n</option>\n\n<option value=\"Dikirim\">\nDikirim\n</option>\n\n<option value=\"Diproses\">\nDiproses\n</option>\n\n<option value=\"Selesai\">\nSelesai\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitGarapan\"></div>\n\n\n</section>\n\n\n</section>\n\n</main>\n\n\n\n<!-- =====================================================\n     MODAL SETOR\n===================================================== -->\n\n<div id=\"setorModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nSetor Garapan\n</h3>\n\n<button class=\"close\" onclick=\"closeSetorModal()\">\n×\n</button>\n\n</div>\n\n\n<div id=\"setorInfo\"></div>\n\n\n<div class=\"setor-box\">\n\n<div style=\"font-size:13px;color:var(--muted)\">\nJumlah yang bisa disetor\n</div>\n\n<div class=\"big-progress\">\n\n<span id=\"setorAvailable\">\n0\n</span>\n\npcs\n\n</div>\n\n<div style=\"font-size:12px;color:var(--muted)\">\n\nTidak termasuk setoran yang masih menunggu approval.\n\n</div>\n\n</div>\n\n\n<div class=\"field\" style=\"margin-top:15px\">\n\n<label>\nJumlah yang disetor\n</label>\n\n<input id=\"setorJumlah\" type=\"number\" min=\"1\" value=\"1\">\n\n</div>\n\n\n<button class=\"btn success\" style=\"width:100%\" onclick=\"submitSetoran()\">\n\nAjukan Approval\n\n</button>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL EDIT\n===================================================== -->\n\n<div id=\"editModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nEdit Garapan\n</h3>\n\n<button class=\"close\" onclick=\"closeEditModal()\">\n×\n</button>\n\n</div>\n\n\n<input type=\"hidden\" id=\"editId\">\n\n\n<div class=\"field\">\n\n<label>Produk</label>\n\n<input id=\"editProduk\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>SKU</label>\n\n<input id=\"editSku\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Jumlah Order</label>\n\n<input id=\"editJumlah\" type=\"number\" min=\"1\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Harga / pcs</label>\n\n<input id=\"editHarga\" type=\"number\" min=\"0\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Penjahit</label>\n\n<select id=\"editPenjahitSelect\">\n\n<option value=\"\">\nMemuat daftar penjahit...\n</option>\n\n</select>\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Tanggal Kirim</label>\n\n<input id=\"editTanggal\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Target Selesai</label>\n\n<input id=\"editTarget\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Catatan</label>\n\n<textarea id=\"editCatatan\" rows=\"3\"></textarea>\n\n</div>\n\n\n<button class=\"btn\" style=\"width:100%\" onclick=\"simpanEdit()\">\n\nSimpan Perubahan\n\n</button>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL TOTALAN\n===================================================== -->\n\n<div id=\"totalanModal\" class=\"modal hidden\">\n\n<div class=\"modal-box totalan-modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nTotalan Mingguan\n</h3>\n\n<button class=\"close\" onclick=\"closeTotalanModal()\">\n×\n</button>\n\n</div>\n\n\n<div class=\"period-box\">\n\n<strong>Periode:</strong>\n\n<span id=\"totalanPeriod\">\n-\n</span>\n\n<br>\n\n<span style=\"color:var(--muted)\">\n\nYang dihitung adalah setoran yang sudah\n<strong>Disetujui</strong>.\n\nPeriode berdasarkan tanggal approval.\n\n</span>\n\n</div>\n\n\n<div id=\"totalanContent\"></div>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL PEMBAYARAN\n===================================================== -->\n\n<div id=\"paymentModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nBayar Upah\n</h3>\n\n<button class=\"close\" onclick=\"closePaymentModal()\">\n×\n</button>\n\n</div>\n\n\n<div id=\"paymentInfo\" class=\"payment-info\">\n</div>\n\n\n<input type=\"hidden\" id=\"paymentTailorId\">\n\n\n<div class=\"field\">\n\n<label>\nJumlah Dibayar\n</label>\n\n<input id=\"paymentAmount\" type=\"number\" min=\"1\" placeholder=\"Contoh: 500000\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>\nCatatan\n</label>\n\n<textarea id=\"paymentNote\" rows=\"3\" placeholder=\"Contoh: pembayaran minggu ini\"></textarea>\n\n</div>\n\n\n<button class=\"btn success\" style=\"width:100%\" onclick=\"simpanPembayaran()\">\n\nSimpan Pembayaran\n\n</button>\n\n\n</div>\n\n</div>\n\n\n<div id=\"toast\" class=\"toast hidden\">\n</div>\n\n\n\n\n\n\n";
+export const template = "\n\n<header id=\"header\" class=\"hidden\">\n\n<div class=\"header-inner\">\n\n<div>\n\n<div class=\"brand\">\nGarapan Penjahit Kimonik\n</div>\n\n<div style=\"font-size:11px;opacity:.65;margin-top:3px\">\nV42\n</div>\n\n</div>\n\n<div class=\"header-user\">\n\n<div id=\"userName\">-</div>\n<div id=\"userRole\">-</div>\n\n</div>\n\n</div>\n\n</header>\n\n\n<main class=\"container\">\n\n\n<section id=\"loginPage\">\n\n<div class=\"login-box\">\n\n<h2>Garapan Penjahit Kimonik</h2>\n\n<p style=\"color:var(--muted);font-size:13px\">\nSilakan masuk untuk mengakses garapan.\n</p>\n\n<div class=\"field\">\n\n<label>Username atau Email</label>\n\n<input id=\"loginEmail\" type=\"text\" autocomplete=\"username\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Password</label>\n\n<input id=\"loginPassword\" type=\"password\" autocomplete=\"current-password\">\n\n</div>\n\n\n<button class=\"btn\" style=\"width:100%\" onclick=\"login()\">\n\nMasuk\n\n</button>\n\n<div id=\"loginError\" style=\"color:var(--danger);font-size:13px;margin-top:12px\">\n</div>\n\n</div>\n\n</section>\n\n\n\n<section id=\"appPage\" class=\"hidden\">\n\n\n<div class=\"toolbar\">\n\n<button class=\"btn small\" onclick=\"loadAll()\">\n\nRefresh\n\n</button>\n\n<button class=\"btn secondary small\" onclick=\"logout()\">\n\nKeluar\n\n</button>\n\n</div>\n\n\n\n<!-- =====================================================\n     ADMIN\n===================================================== -->\n\n<section id=\"adminPage\" class=\"hidden\">\n\n\n<h2>Approval</h2>\n\n<div class=\"notice\">\n\nSetoran dari penjahit yang sudah selesai akan muncul di sini\nuntuk diperiksa dan disetujui Admin.\n\n</div>\n\n\n<h3 class=\"section-title\" style=\"margin-top:12px\">\n\nSetoran Menunggu Approval\n\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"adminSetoranSearch\" placeholder=\"Cari produk, SKU, penjahit...\" oninput=\"adminSetoranPage=1;renderAdminSetoran()\">\n\n<select id=\"adminSetoranFilter\" onchange=\"adminSetoranPage=1;renderAdminSetoran()\">\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n<option value=\"arsip\">Arsip</option><option value=\"all\" selected>\nSemua Status\n</option>\n\n<option value=\"Disetujui\">\nDisetujui\n</option>\n\n<option value=\"Ditolak\">\nDitolak\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"adminSetoran\"></div>\n\n\n\n<h2 class=\"section-title\">\nDashboard Admin\n</h2>\n\n\n<div class=\"stats\">\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nTotal Garapan\n</div>\n\n<div class=\"stat-value\" id=\"statGarapan\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nTotal Order\n</div>\n\n<div class=\"stat-value\" id=\"statOrder\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nSudah Selesai\n</div>\n\n<div class=\"stat-value\" id=\"statSelesai\">\n0\n</div>\n\n</div>\n\n\n<div class=\"stat\">\n\n<div class=\"stat-label\">\nMenunggu Approval\n</div>\n\n<div class=\"stat-value\" id=\"statPending\">\n0\n</div>\n\n</div>\n\n\n</div>\n\n\n\n<div class=\"stats money-stats\">\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nTotal Upah Periode Ini\n</div>\n\n<div class=\"stat-value\" id=\"statUpah\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Dibayar\n</div>\n\n<div class=\"stat-value money-positive\" id=\"statDibayar\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSisa Pembayaran\n</div>\n\n<div class=\"stat-value money-warning\" id=\"statSisa\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nPeriode\n</div>\n\n<div class=\"stat-value\" id=\"statPeriode\" style=\"font-size:15px\">\n-\n</div>\n\n</div>\n\n\n</div>\n\n\n\n<div style=\"margin-bottom:20px\">\n\n<button class=\"btn blue total-btn\" onclick=\"openTotalanMingguan()\">\n\nTOTALAN MINGGUAN\n\n</button>\n\n</div>\n\n\n\n<div class=\"card\">\n\n<h3>\nTambah Garapan\n</h3>\n\n\n<div class=\"field\">\n\n<label>Produk</label>\n\n<input id=\"addProduk\" placeholder=\"Contoh: Kemeja Tenun\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>SKU</label>\n\n<input id=\"addSku\" placeholder=\"SKU\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Jumlah</label>\n\n<input id=\"addJumlah\" type=\"number\" min=\"1\" placeholder=\"Contoh: 10\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Harga / pcs</label>\n\n<input id=\"addHarga\" type=\"number\" min=\"0\" placeholder=\"Contoh: 25000\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Pilih Penjahit</label>\n\n<select id=\"addPenjahitSelect\">\n\n<option value=\"\">\nMemuat daftar penjahit...\n</option>\n\n</select>\n\n<div style=\"color:var(--muted);font-size:11px;margin-top:5px\">\n\nNama penjahit diambil otomatis dari akun dengan role penjahit.\n\n</div>\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Tanggal Kirim</label>\n\n<input id=\"addTanggal\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Target Selesai</label>\n\n<input id=\"addTarget\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Catatan</label>\n\n<textarea id=\"addCatatan\" rows=\"3\" placeholder=\"Catatan untuk penjahit...\"></textarea>\n\n</div>\n\n\n<button class=\"btn\" onclick=\"tambahGarapan()\">\n\nTambah Garapan\n\n</button>\n\n</div>\n\n\n\n<h3 class=\"section-title\">\nDaftar Garapan\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"adminGarapanSearch\" placeholder=\"Cari produk, SKU, penjahit...\" oninput=\"adminGarapanPage=1;renderAdminGarapan()\">\n\n\n<select id=\"adminGarapanFilter\" onchange=\"adminGarapanPage=1;renderAdminGarapan()\">\n\n<option value=\"arsip\">Arsip</option><option value=\"all\" selected>\nSemua Status\n</option>\n\n<option value=\"Dikirim\">\nDikirim\n</option>\n\n<option value=\"Diproses\">\nDiproses\n</option>\n\n<option value=\"Selesai\">\nSelesai\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"adminGarapan\"></div>\n\n\n</section>\n\n\n\n\n<!-- =====================================================\n     PENJAHIT\n===================================================== -->\n\n<section id=\"penjahitPage\" class=\"hidden\">\n\n\n<!-- 1. RIWAYAT SETORAN -->\n\n<h2>\nRiwayat Setoran\n</h2>\n\n\n<div id=\"penjahitApprovalNotice\"></div>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitSetoranSearch\" placeholder=\"Cari produk atau SKU...\" oninput=\"penjahitSetoranPage=1;renderPenjahitSetoran()\">\n\n\n<select id=\"penjahitSetoranFilter\" onchange=\"penjahitSetoranPage=1;renderPenjahitSetoran()\">\n\n<option value=\"arsip\">Arsip</option><option value=\"all\" selected>\nSemua Status\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n<option value=\"Disetujui\">\nDisetujui\n</option>\n\n<option value=\"Ditolak\">\nDitolak\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitSetoran\"></div>\n\n\n\n<!-- 2. RIWAYAT PEMBAYARAN -->\n\n<h3 class=\"section-title\">\nRiwayat Pembayaran\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitPembayaranSearch\" placeholder=\"Cari periode atau catatan...\" oninput=\"penjahitPembayaranPage=1;renderPenjahitPembayaran()\">\n\n\n<select id=\"penjahitPembayaranFilter\" onchange=\"penjahitPembayaranPage=1;renderPenjahitPembayaran()\">\n\n<option value=\"arsip\">Arsip</option><option value=\"all\" selected>\nSemua\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitPembayaran\"></div>\n\n\n\n<!-- 3. DASHBOARD PENGHASILAN -->\n\n<h3 class=\"section-title\">\nDashboard Penghasilan\n</h3>\n\n\n<div class=\"period-box\">\n\n<strong>Periode:</strong>\n\n<span id=\"penjahitPeriod\">\n-\n</span>\n\n<br>\n\n<span style=\"color:var(--muted)\">\n\nPenghasilan dihitung dari setoran yang sudah disetujui Admin.\n\n</span>\n\n</div>\n\n\n<div class=\"stats money-stats\">\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Setor\n</div>\n\n<div class=\"stat-value\" id=\"penjahitSudahSetor\">\n0 pcs\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nSudah Cair\n</div>\n\n<div class=\"stat-value money-positive\" id=\"penjahitSudahCair\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nBelum Cair\n</div>\n\n<div class=\"stat-value money-warning\" id=\"penjahitBelumCair\">\nRp0\n</div>\n\n</div>\n\n\n<div class=\"stat money-stat\">\n\n<div class=\"stat-label\">\nTotal Penghasilan\n</div>\n\n<div class=\"stat-value\" id=\"penjahitTotalPenghasilan\">\nRp0\n</div>\n\n</div>\n\n\n</div>\n\n\n<div class=\"notice\">\n\nPenjahit bisa setor sebagian. Contoh:\n<strong>order 10 pcs</strong>,\nbisa setor <strong>5 pcs</strong> terlebih dahulu.\n\nSetelah disetujui Admin, sisa 5 pcs bisa disetor lagi.\n\n</div>\n\n\n\n<!-- 4. GARAPAN SAYA -->\n\n<h3 class=\"section-title\">\nGarapan Saya\n</h3>\n\n\n<div class=\"list-tools\">\n\n<input id=\"penjahitGarapanSearch\" placeholder=\"Cari produk atau SKU...\" oninput=\"penjahitGarapanPage=1;renderPenjahitGarapan()\">\n\n\n<select id=\"penjahitGarapanFilter\" onchange=\"penjahitGarapanPage=1;renderPenjahitGarapan()\">\n\n<option value=\"arsip\">Arsip</option><option value=\"all\" selected>\nSemua Status\n</option>\n\n<option value=\"Dikirim\">\nDikirim\n</option>\n\n<option value=\"Diproses\">\nDiproses\n</option>\n\n<option value=\"Selesai\">\nSelesai\n</option>\n\n<option value=\"Menunggu\">\nMenunggu Approval\n</option>\n\n</select>\n\n</div>\n\n\n<div id=\"penjahitGarapan\"></div>\n\n\n</section>\n\n\n</section>\n\n</main>\n\n\n\n<!-- =====================================================\n     MODAL SETOR\n===================================================== -->\n\n<div id=\"setorModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nSetor Garapan\n</h3>\n\n<button class=\"close\" onclick=\"closeSetorModal()\">\n×\n</button>\n\n</div>\n\n\n<div id=\"setorInfo\"></div>\n\n\n<div class=\"setor-box\">\n\n<div style=\"font-size:13px;color:var(--muted)\">\nJumlah yang bisa disetor\n</div>\n\n<div class=\"big-progress\">\n\n<span id=\"setorAvailable\">\n0\n</span>\n\npcs\n\n</div>\n\n<div style=\"font-size:12px;color:var(--muted)\">\n\nTidak termasuk setoran yang masih menunggu approval.\n\n</div>\n\n</div>\n\n\n<div class=\"field\" style=\"margin-top:15px\">\n\n<label>\nJumlah yang disetor\n</label>\n\n<input id=\"setorJumlah\" type=\"number\" min=\"1\" value=\"1\">\n\n</div>\n\n\n<button class=\"btn success\" style=\"width:100%\" onclick=\"submitSetoran()\">\n\nAjukan Approval\n\n</button>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL EDIT\n===================================================== -->\n\n<div id=\"editModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nEdit Garapan\n</h3>\n\n<button class=\"close\" onclick=\"closeEditModal()\">\n×\n</button>\n\n</div>\n\n\n<input type=\"hidden\" id=\"editId\">\n\n\n<div class=\"field\">\n\n<label>Produk</label>\n\n<input id=\"editProduk\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>SKU</label>\n\n<input id=\"editSku\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Jumlah Order</label>\n\n<input id=\"editJumlah\" type=\"number\" min=\"1\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Harga / pcs</label>\n\n<input id=\"editHarga\" type=\"number\" min=\"0\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Penjahit</label>\n\n<select id=\"editPenjahitSelect\">\n\n<option value=\"\">\nMemuat daftar penjahit...\n</option>\n\n</select>\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Tanggal Kirim</label>\n\n<input id=\"editTanggal\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Target Selesai</label>\n\n<input id=\"editTarget\" type=\"date\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>Catatan</label>\n\n<textarea id=\"editCatatan\" rows=\"3\"></textarea>\n\n</div>\n\n\n<button class=\"btn\" style=\"width:100%\" onclick=\"simpanEdit()\">\n\nSimpan Perubahan\n\n</button>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL TOTALAN\n===================================================== -->\n\n<div id=\"totalanModal\" class=\"modal hidden\">\n\n<div class=\"modal-box totalan-modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nTotalan Mingguan\n</h3>\n\n<button class=\"close\" onclick=\"closeTotalanModal()\">\n×\n</button>\n\n</div>\n\n\n<div class=\"period-box\">\n\n<strong>Periode:</strong>\n\n<span id=\"totalanPeriod\">\n-\n</span>\n\n<br>\n\n<span style=\"color:var(--muted)\">\n\nYang dihitung adalah setoran yang sudah\n<strong>Disetujui</strong>.\n\nPeriode berdasarkan tanggal approval.\n\n</span>\n\n</div>\n\n\n<div id=\"totalanContent\"></div>\n\n\n</div>\n\n</div>\n\n\n\n<!-- =====================================================\n     MODAL PEMBAYARAN\n===================================================== -->\n\n<div id=\"paymentModal\" class=\"modal hidden\">\n\n<div class=\"modal-box\">\n\n\n<div class=\"modal-head\">\n\n<h3 style=\"margin:0\">\nBayar Upah\n</h3>\n\n<button class=\"close\" onclick=\"closePaymentModal()\">\n×\n</button>\n\n</div>\n\n\n<div id=\"paymentInfo\" class=\"payment-info\">\n</div>\n\n\n<input type=\"hidden\" id=\"paymentTailorId\">\n\n\n<div class=\"field\">\n\n<label>\nJumlah Dibayar\n</label>\n\n<input id=\"paymentAmount\" type=\"number\" min=\"1\" placeholder=\"Contoh: 500000\">\n\n</div>\n\n\n<div class=\"field\">\n\n<label>\nCatatan\n</label>\n\n<textarea id=\"paymentNote\" rows=\"3\" placeholder=\"Contoh: pembayaran minggu ini\"></textarea>\n\n</div>\n\n\n<button class=\"btn success\" style=\"width:100%\" onclick=\"simpanPembayaran()\">\n\nSimpan Pembayaran\n\n</button>\n\n\n</div>\n\n</div>\n\n\n<div id=\"toast\" class=\"toast hidden\">\n</div>\n\n\n\n\n\n\n";
 export const styles = "\n:host{\n color-scheme:light;\n --bg:#f6f3ee;--surface:#fff;--surface2:#f1eee8;\n --text:#292621;--muted:#777168;--line:#ded8cf;\n --primary:#292621;--success:#2f7d4a;--warning:#b7791f;\n --danger:#b33a3a;--blue:#4267a8\n}\n\n*{box-sizing:border-box}\n\n.km-module-body{\n margin:0;\n font-family:Arial,Helvetica,sans-serif;\n background:var(--bg);\n color:var(--text)\n}\n\nbutton,input,select,textarea{font:inherit}\nbutton{cursor:pointer}\n\nheader{\n background:var(--primary);\n color:#fff;\n padding:18px 16px;\n position:sticky;\n top:0;\n z-index:20\n}\n\n.header-inner{\n max-width:1100px;\n margin:auto;\n display:flex;\n justify-content:space-between;\n align-items:center;\n gap:15px\n}\n\n.brand{font-size:20px;font-weight:700}\n\n.header-user{\n font-size:13px;\n opacity:.8;\n text-align:right\n}\n\n.container{\n max-width:1100px;\n margin:auto;\n padding:20px 14px 60px\n}\n\n.login-box{\n max-width:420px;\n margin:60px auto;\n background:#fff;\n padding:25px;\n border-radius:16px;\n box-shadow:0 4px 20px rgba(0,0,0,.06)\n}\n\nh1,h2,h3{margin-top:0}\n\ninput,select,textarea{\n width:100%;\n border:1px solid var(--line);\n border-radius:10px;\n padding:11px 12px;\n background:#fff;\n color:var(--text);\n outline:none\n}\n\ninput:focus,select:focus,textarea:focus{\n border-color:#999\n}\n\nlabel{\n display:block;\n font-size:13px;\n font-weight:600;\n margin-bottom:6px\n}\n\n.field{margin-bottom:14px}\n\n.btn{\n border:0;\n border-radius:10px;\n padding:10px 15px;\n background:var(--primary);\n color:#fff;\n font-weight:600\n}\n\n.btn:hover{opacity:.9}\n\n.btn.secondary{\n background:var(--surface2);\n color:var(--text)\n}\n\n.btn.success{background:var(--success)}\n.btn.warning{background:var(--warning)}\n.btn.danger{background:var(--danger)}\n.btn.blue{background:var(--blue)}\n\n.btn.small{\n padding:7px 10px;\n font-size:12px\n}\n\n.btn:disabled{\n opacity:.45;\n cursor:not-allowed\n}\n\n.toolbar{\n display:flex;\n flex-wrap:wrap;\n gap:8px;\n margin-bottom:18px\n}\n\n.stats{\n display:grid;\n grid-template-columns:repeat(4,1fr);\n gap:10px;\n margin-bottom:20px\n}\n\n.stat{\n background:#fff;\n border:1px solid var(--line);\n border-radius:14px;\n padding:15px\n}\n\n.stat-label{\n color:var(--muted);\n font-size:12px\n}\n\n.stat-value{\n font-size:23px;\n font-weight:700;\n margin-top:5px\n}\n\n.money-stats{margin-top:-8px}\n\n.money-stat .stat-value{font-size:19px}\n\n.period-box{\n background:#f4eee3;\n border:1px solid var(--line);\n border-radius:12px;\n padding:12px 14px;\n margin-bottom:14px;\n font-size:13px\n}\n\n.money-positive{\n color:var(--success);\n font-weight:700\n}\n\n.money-warning{\n color:var(--warning);\n font-weight:700\n}\n\n.card{\n background:#fff;\n border:1px solid var(--line);\n border-radius:15px;\n padding:16px;\n margin-bottom:12px\n}\n\n.card-top{\n display:flex;\n justify-content:space-between;\n gap:15px;\n align-items:flex-start\n}\n\n.product{\n font-size:17px;\n font-weight:700\n}\n\n.meta{\n color:var(--muted);\n font-size:13px;\n line-height:1.7;\n margin-top:7px\n}\n\n.badge{\n display:inline-block;\n padding:5px 9px;\n border-radius:20px;\n font-size:11px;\n font-weight:700;\n background:var(--surface2)\n}\n\n.badge.success{\n background:#e4f2e8;\n color:var(--success)\n}\n\n.badge.warning{\n background:#fff1d7;\n color:#96610d\n}\n\n.badge.danger{\n background:#fae3e3;\n color:var(--danger)\n}\n\n.badge.blue{\n background:#e6edf9;\n color:var(--blue)\n}\n\n.progress-wrap{margin-top:13px}\n\n.progress-info{\n display:flex;\n justify-content:space-between;\n font-size:12px;\n margin-bottom:6px;\n color:var(--muted)\n}\n\n.progress{\n height:9px;\n border-radius:20px;\n background:#e8e4de;\n overflow:hidden\n}\n\n.progress-bar{\n height:100%;\n background:var(--primary);\n border-radius:20px\n}\n\n.actions{\n display:flex;\n flex-wrap:wrap;\n gap:7px;\n margin-top:14px\n}\n\n.empty{\n text-align:center;\n color:var(--muted);\n padding:40px 20px;\n background:#fff;\n border:1px dashed var(--line);\n border-radius:14px\n}\n\n.section-title{\n margin:25px 0 12px;\n font-size:18px\n}\n\n.hidden{display:none!important}\n\n.modal{\n position:fixed;\n inset:0;\n background:rgba(0,0,0,.45);\n z-index:100;\n display:flex;\n align-items:center;\n justify-content:center;\n padding:15px\n}\n\n.modal-box{\n width:min(500px,100%);\n background:#fff;\n border-radius:16px;\n padding:20px;\n max-height:90vh;\n overflow:auto\n}\n\n.totalan-modal-box{\n width:min(1000px,100%)\n}\n\n.modal-head{\n display:flex;\n justify-content:space-between;\n align-items:center;\n gap:10px;\n margin-bottom:15px\n}\n\n.close{\n border:0;\n background:transparent;\n font-size:25px;\n cursor:pointer\n}\n\n.setor-box{\n background:#f6f3ee;\n border-radius:12px;\n padding:14px;\n margin-top:12px\n}\n\n.big-progress{\n font-size:22px;\n font-weight:700;\n margin:4px 0\n}\n\n.table-wrap{overflow:auto}\n\ntable{\n width:100%;\n border-collapse:collapse;\n font-size:13px\n}\n\nth,td{\n border-bottom:1px solid var(--line);\n padding:10px 7px;\n text-align:left;\n white-space:nowrap\n}\n\nth{\n color:var(--muted);\n font-size:11px;\n text-transform:uppercase\n}\n\n.notice{\n padding:12px 14px;\n border-radius:10px;\n background:#f4eee3;\n font-size:13px;\n margin-bottom:15px\n}\n\n.payment-info{\n background:#f6f3ee;\n border-radius:12px;\n padding:14px;\n margin-bottom:15px\n}\n\n.toast{\n position:fixed;\n right:15px;\n bottom:15px;\n background:#292621;\n color:#fff;\n padding:12px 16px;\n border-radius:10px;\n z-index:200;\n max-width:330px;\n box-shadow:0 5px 20px rgba(0,0,0,.2)\n}\n\n.toast.error{background:var(--danger)}\n\n.total-btn{\n width:100%;\n font-size:15px;\n padding:14px 18px;\n border-radius:12px;\n box-shadow:0 3px 8px rgba(0,0,0,.08)\n}\n\n.earnings-card{margin-bottom:20px}\n\n.earnings-card .stat-value{font-size:19px}\n\n.earnings-detail{\n background:#f6f3ee;\n border-radius:12px;\n padding:12px 14px;\n margin-top:12px\n}\n\n.earnings-detail strong{font-size:15px}\n\n.cash-row{\n display:flex;\n justify-content:space-between;\n gap:10px;\n align-items:center;\n padding:9px 0;\n border-bottom:1px solid var(--line)\n}\n\n.cash-row:last-child{border-bottom:0}\n\n.payment-history-card{\n background:#fff;\n border:1px solid var(--line);\n border-radius:15px;\n padding:16px;\n margin-bottom:12px\n}\n\n.payment-history-total{\n background:#f4eee3;\n border-radius:12px;\n padding:14px;\n margin-bottom:14px\n}\n\n.payment-history-total .label{\n color:var(--muted);\n font-size:12px\n}\n\n.payment-history-total .amount{\n font-size:23px;\n font-weight:700;\n margin-top:4px\n}\n\n.payment-history-item{\n padding:12px 0;\n border-bottom:1px solid var(--line)\n}\n\n.payment-history-item:last-child{\n border-bottom:0\n}\n\n.payment-history-head{\n display:flex;\n justify-content:space-between;\n align-items:flex-start;\n gap:12px\n}\n\n.payment-history-amount{\n font-size:16px;\n font-weight:700;\n color:var(--success)\n}\n\n.payment-history-date{\n color:var(--muted);\n font-size:12px\n}\n\n.payment-history-note{\n margin-top:7px;\n font-size:13px;\n color:var(--muted);\n line-height:1.5\n}\n\n/* =====================================================\n   SEARCH + FILTER\n===================================================== */\n\n.list-tools{\n background:#fff;\n border:1px solid var(--line);\n border-radius:14px;\n padding:12px;\n margin-bottom:12px;\n display:grid;\n grid-template-columns:1fr 190px;\n gap:8px\n}\n\n.list-tools input,\n.list-tools select{\n margin:0\n}\n\n.pagination{\n display:flex;\n align-items:center;\n justify-content:center;\n gap:10px;\n margin:14px 0 20px;\n flex-wrap:wrap\n}\n\n.pagination span{\n font-size:12px;\n color:var(--muted);\n min-width:110px;\n text-align:center\n}\n\n.pagination .btn{\n min-width:110px\n}\n\n.result-info{\n font-size:12px;\n color:var(--muted);\n margin:-3px 0 12px\n}\n\n@media(max-width:750px){\n\n .stats{\n  grid-template-columns:repeat(2,1fr)\n }\n\n .card-top{\n  flex-direction:column\n }\n\n .header-inner{\n  align-items:flex-start\n }\n\n .header-user{\n  font-size:11px\n }\n\n .payment-history-head{\n  flex-direction:column\n }\n\n .list-tools{\n  grid-template-columns:1fr\n }\n\n .pagination{\n  gap:6px\n }\n\n .pagination .btn{\n  min-width:auto\n }\n\n}\n\n";
 export const premium = false;
 export const dependencies = [];
 export function mount(context) {
 const {document,window,location,setTimeout,clearTimeout,setInterval,clearInterval,kimonikLogin,kimonikAccessDenied} = context;
+const busyActions=new Set();
+const pendingRequests=new Map();
+function requestToken(key){let token=pendingRequests.get(key);try{token=window.sessionStorage.getItem(key)||token}catch{}if(!token){token=window.crypto.randomUUID();pendingRequests.set(key,token);try{window.sessionStorage.setItem(key,token)}catch{}}return token}
+function clearToken(key){pendingRequests.delete(key);try{window.sessionStorage.removeItem(key)}catch{}}
+async function once(key,fn){if(busyActions.has(key))return;busyActions.add(key);try{await fn()}catch(e){showToast(e.message||'Gagal memproses. Silakan coba lagi.',true)}finally{busyActions.delete(key)}}
+
 
 
 const SUPABASE_URL=
@@ -393,46 +400,8 @@ function dateKeyID(value){
 }
 
 
-function getWeeklyPeriod(
- dateValue
-){
-
- const local=
-  parseLocalDate(dateValue);
-
- local.setHours(
-  0,0,0,0
- );
-
- const day=
-  local.getDay();
-
- const diffFromThursday=
-  (day-4+7)%7;
-
- const start=
-  new Date(local);
-
- start.setDate(
-  local.getDate()-
-  diffFromThursday
- );
-
- const end=
-  new Date(start);
-
- end.setDate(
-  start.getDate()+6
- );
-
- return {
-  start,
-  end,
-  startKey:dateKey(start),
-  endKey:dateKey(end)
- };
-
-}
+function getWeeklyPeriod(dateValue){const key=dateValue?(/^\d{4}-\d{2}-\d{2}$/.test(dateValue)?dateValue:wibKey(new Date(dateValue))):wibKey(new Date());const start=new Date(key+'T12:00:00Z');start.setUTCDate(start.getUTCDate()-(start.getUTCDay()-4+7)%7);const end=new Date(start);end.setUTCDate(end.getUTCDate()+6);return {start,end,startKey:start.toISOString().slice(0,10),endKey:end.toISOString().slice(0,10)}}
+function wibKey(date){return new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jakarta',year:'numeric',month:'2-digit',day:'2-digit'}).format(date)}
 
 
 function periodLabel(
@@ -850,117 +819,13 @@ async function loadAll(){
 }
 
 
-async function loadGarapan(){
-
- let query=
-  supabaseClient
-  .from("garapan_penjahit")
-  .select("*")
-  .order(
-   "created_at",
-   {ascending:false}
-  );
-
- const role=
-  String(currentProfile.role||"")
-  .trim()
-  .toLowerCase();
-
- if(role==="penjahit")
-  query=
-   query.eq(
-    "penjahit_user_id",
-    currentUser.id
-   );
-
- const {data,error}=
- await query;
-
- if(error){
-
-  garapanList=[];
-
-  showToast(
-   "Gagal mengambil garapan: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
- garapanList=data||[];
-
-}
+async function loadGarapan(){try{garapanList=await fetchAllRows(supabaseClient,'garapan_penjahit','*',q=>String(currentProfile.role).toLowerCase()==='penjahit'?q.eq('penjahit_user_id',currentUser.id):q);garapanList.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))}catch(e){garapanList=[];showToast('Gagal memuat data: '+e.message,true)}}
 
 
-async function loadSetoran(){
-
- let query=
-  supabaseClient
-  .from("garapan_setoran")
-  .select("*")
-  .order(
-   "created_at",
-   {ascending:false}
-  );
-
- const role=
-  String(currentProfile.role||"")
-  .trim()
-  .toLowerCase();
-
- if(role==="penjahit")
-  query=
-   query.eq(
-    "user_id",
-    currentUser.id
-   );
-
- const {data,error}=
- await query;
-
- if(error){
-
-  setoranList=[];
-
-  showToast(
-   "Gagal mengambil setoran: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
- setoranList=data||[];
-
-}
+async function loadSetoran(){try{setoranList=await fetchAllRows(supabaseClient,'garapan_setoran','*',q=>String(currentProfile.role).toLowerCase()==='penjahit'?q.eq('user_id',currentUser.id):q);setoranList.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))}catch(e){setoranList=[];showToast('Gagal memuat data: '+e.message,true)}}
 
 
-async function loadPembayaran(){
-
- const {data,error}=
- await supabaseClient
- .from("garapan_pembayaran")
- .select("*")
- .order(
-  "created_at",
-  {ascending:false}
- );
-
- if(error){
-
-  pembayaranList=[];
-
-  console.error(error);
-
-  return;
- }
-
- pembayaranList=data||[];
-
-}
+async function loadPembayaran(){try{pembayaranList=await fetchAllRows(supabaseClient,'garapan_pembayaran','*',q=>q);pembayaranList.sort((a,b)=>new Date(b.created_at||0)-new Date(a.created_at||0))}catch(e){pembayaranList=[];showToast('Gagal memuat data: '+e.message,true)}}
 
 
 /* =====================================================
@@ -1003,12 +868,12 @@ function renderAdminStats(){
  document.getElementById(
   "statGarapan"
  ).textContent=
-  garapanList.length;
+  garapanList.filter(g=>!g.archived_at).length;
 
  document.getElementById(
   "statOrder"
  ).textContent=
-  garapanList.reduce(
+  garapanList.filter(g=>!g.archived_at).reduce(
    (a,x)=>
     a+
     Number(x.jumlah||0),
@@ -1018,7 +883,7 @@ function renderAdminStats(){
  document.getElementById(
   "statSelesai"
  ).textContent=
-  garapanList.reduce(
+  garapanList.filter(g=>!g.archived_at).reduce(
    (a,x)=>
     a+
     Number(x.jumlah_selesai||0),
@@ -1054,9 +919,7 @@ function getApprovedItemsForPeriod(){
     return false;
 
    const key=
-    dateKey(
-     new Date(s.approved_at)
-    );
+    wibKey(new Date(s.approved_at));
 
    return(
     key>=period.startKey&&
@@ -1136,7 +999,7 @@ function getWeeklySummary(){
 
   const price=
    Number(
-    g.harga_per_pcs||0
+    s.harga_per_pcs_snapshot ?? g.harga_per_pcs ?? 0
    );
 
   const upah=
@@ -1639,147 +1502,21 @@ function closePaymentModal(){
 
 
 async function simpanPembayaran(){
-
- const tailorId=
-  document.getElementById(
-   "paymentTailorId"
-  ).value;
-
- const amount=
-  Number(
-   document.getElementById(
-    "paymentAmount"
-   ).value
-  );
-
- const note=
-  document.getElementById(
-   "paymentNote"
-  ).value.trim();
-
- if(!tailorId){
-
-  showToast(
-   "Penjahit tidak ditemukan.",
-   true
-  );
-
-  return;
- }
-
- if(
-  !Number.isFinite(amount)||
-  amount<=0
- ){
-
-  showToast(
-   "Jumlah pembayaran harus lebih dari 0.",
-   true
-  );
-
-  return;
- }
-
- const {
-  period,
-  summary
- }=
-  getWeeklySummary();
-
- const row=
-  summary.find(
-   x=>
-    String(x.tailorId)===
-    String(tailorId)
-  );
-
- if(!row){
-
-  showToast(
-   "Data totalan penjahit tidak ditemukan.",
-   true
-  );
-
-  return;
- }
-
- const remaining=
-  Math.max(
-   0,
-   row.total-row.paid
-  );
-
- if(amount>remaining){
-
-  showToast(
-   "Pembayaran melebihi sisa. Maksimal "+
-   rupiah(remaining)+
-   ".",
-   true
-  );
-
-  return;
- }
-
- const {error}=
- await supabaseClient
- .from("garapan_pembayaran")
- .insert({
-
-  penjahit_user_id:
-   tailorId,
-
-  periode_mulai:
-   period.startKey,
-
-  periode_selesai:
-   period.endKey,
-
-  jumlah_dibayar:
-   amount,
-
-  catatan:
-   note||null,
-
-  paid_by:
-   currentUser.id
-
+ return once('payment',async()=>{
+  const tailorId=document.getElementById('paymentTailorId').value;
+  const amount=Number(document.getElementById('paymentAmount').value);
+  const note=document.getElementById('paymentNote').value.trim();
+  if(!tailorId||!Number.isFinite(amount)||amount<=0)throw Error('Pilih penjahit dan masukkan nominal lebih dari 0.');
+  const {period}=getWeeklySummary();
+  const key='km-payment:'+currentUser.id+':'+JSON.stringify([tailorId,period.startKey,period.endKey,amount,note]);
+  const button=document.querySelector('[data-km-click="simpanPembayaran()"]');if(button)button.disabled=true;
+  try{
+   const {error}=await supabaseClient.rpc('kimonik_bayar_penjahit',{p_penjahit_user_id:tailorId,p_periode_mulai:period.startKey,p_periode_selesai:period.endKey,p_jumlah:amount,p_catatan:note,p_request_id:requestToken(key)});
+   if(error)throw Error('Gagal menyimpan pembayaran: '+error.message);
+   clearToken(key);closePaymentModal();showToast('Pembayaran '+rupiah(amount)+' berhasil disimpan.');await loadAll();
+   if(!document.getElementById('totalanModal').classList.contains('hidden'))await openTotalanMingguan();
+  }finally{if(button)button.disabled=false}
  });
-
- if(error){
-
-  showToast(
-   "Gagal menyimpan pembayaran: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
- closePaymentModal();
-
- showToast(
-  "Pembayaran "+
-  rupiah(amount)+
-  " berhasil disimpan."
- );
-
- await loadAll();
-
- if(
-  !document
-   .getElementById(
-    "totalanModal"
-   )
-   .classList
-   .contains("hidden")
- ){
-
-  await openTotalanMingguan();
-
- }
-
 }
 
 
@@ -1817,6 +1554,8 @@ function renderAdminGarapan(){
 
  const filtered=
   garapanList.filter(x=>{
+   if(filter==='arsip')return Boolean(x.archived_at)&&textMatch([x.produk,x.sku,x.penjahit],search);
+   if(x.archived_at)return false;
 
    const matchSearch=
     textMatch(
@@ -2023,6 +1762,7 @@ function renderAdminGarapan(){
 
 
    <button
+    ${x.archived_at?'hidden':''}
     class="btn secondary small"
     onclick="openEdit('${x.id}')">
 
@@ -2032,7 +1772,7 @@ function renderAdminGarapan(){
 
 
    ${
-    selesai<jumlah
+    !x.archived_at&&selesai<jumlah
 
     ?`
 
@@ -2054,7 +1794,7 @@ function renderAdminGarapan(){
     class="btn danger small"
     onclick="hapusGarapan('${x.id}')">
 
-    Hapus
+    ${x.archived_at?"Pulihkan":"Arsipkan"}
 
    </button>
 
@@ -2378,9 +2118,7 @@ function getPenjahitWeeklyData(){
     return false;
 
    const key=
-    dateKey(
-     new Date(s.approved_at)
-    );
+    wibKey(new Date(s.approved_at));
 
    return(
     key>=period.startKey&&
@@ -2409,7 +2147,7 @@ function getPenjahitWeeklyData(){
       s.jumlah_diajukan||0
      )*
      Number(
-      g.harga_per_pcs||0
+      s.harga_per_pcs_snapshot ?? g.harga_per_pcs ?? 0
      );
 
    },
@@ -2541,6 +2279,8 @@ function renderPenjahitGarapan(){
 
  const filtered=
   garapanList.filter(x=>{
+   if(filter==='arsip')return Boolean(x.archived_at)&&textMatch([x.produk,x.sku,x.penjahit],search);
+   if(x.archived_at)return false;
 
    if(
     !textMatch(
@@ -2995,7 +2735,7 @@ function renderPenjahitSetoran(){
 
   const price=
    Number(
-    g?.harga_per_pcs||0
+    s.harga_per_pcs_snapshot ?? g?.harga_per_pcs ?? 0
    );
 
   const nominal=
@@ -3583,174 +3323,15 @@ function closeSetorModal(){
 
 
 async function submitSetoran(){
-
- if(!selectedSetorGarapan)
-  return;
-
- const g=
-  selectedSetorGarapan;
-
- const qty=
-  Number(
-   document.getElementById(
-    "setorJumlah"
-   ).value
-  );
-
-
- const {
-  data:fresh,
-  error:freshError
- }=
- await supabaseClient
- .from("garapan_penjahit")
- .select("*")
- .eq(
-  "id",
-  g.id
- )
- .single();
-
-
- if(freshError){
-
-  showToast(
-   "Gagal mengecek garapan terbaru: "+
-   freshError.message,
-   true
-  );
-
-  return;
- }
-
-
- const {
-  data:pendingData,
-  error:pendingError
- }=
- await supabaseClient
- .from("garapan_setoran")
- .select("jumlah_diajukan")
- .eq(
-  "garapan_id",
-  g.id
- )
- .eq(
-  "status",
-  "Menunggu"
- );
-
-
- if(pendingError){
-
-  showToast(
-   "Gagal mengecek setoran: "+
-   pendingError.message,
-   true
-  );
-
-  return;
- }
-
-
- const pending=
-  (pendingData||[])
-  .reduce(
-   (a,x)=>
-    a+
-    Number(
-     x.jumlah_diajukan||0
-    ),
-   0
-  );
-
-
- const selesai=
-  Number(
-   fresh.jumlah_selesai||0
-  );
-
- const jumlah=
-  Number(
-   fresh.jumlah||0
-  );
-
- const available=
-  Math.max(
-   0,
-   jumlah-selesai-pending
-  );
-
-
- if(
-  !Number.isInteger(qty)||
-  qty<1
- ){
-
-  showToast(
-   "Jumlah setor minimal 1 pcs.",
-   true
-  );
-
-  return;
- }
-
-
- if(qty>available){
-
-  showToast(
-   "Jumlah terlalu banyak. Maksimal "+
-   available+
-   " pcs.",
-   true
-  );
-
-  return;
- }
-
-
- const {error}=
- await supabaseClient
- .from("garapan_setoran")
- .insert({
-
-  garapan_id:
-   g.id,
-
-  user_id:
-   currentUser.id,
-
-  jumlah_diajukan:
-   qty,
-
-  status:
-   "Menunggu"
-
+ if(!selectedSetorGarapan)return;
+ return once('submit-setoran',async()=>{
+  const id=selectedSetorGarapan.id,qty=Number(document.getElementById('setorJumlah').value);
+  if(!Number.isSafeInteger(qty)||qty<1)throw Error('Jumlah setor minimal 1 pcs.');
+  const key='km-setoran:'+currentUser.id+':'+id+':'+qty;
+  const {error}=await supabaseClient.rpc('kimonik_ajukan_setoran',{p_garapan_id:Number(id),p_jumlah:qty,p_request_id:requestToken(key)});
+  if(error)throw Error('Gagal mengajukan: '+error.message);
+  clearToken(key);closeSetorModal();showToast('Setoran '+qty+' pcs berhasil diajukan.');await loadAll();
  });
-
-
- if(error){
-
-  showToast(
-   "Gagal mengajukan: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
-
- closeSetorModal();
-
- showToast(
-  "Setoran "+
-  qty+
-  " pcs berhasil diajukan."
- );
-
- await loadAll();
-
 }
 
 
@@ -3758,267 +3339,17 @@ async function submitSetoran(){
    APPROVE
 ===================================================== */
 
-async function approveSetoran(id){
-
- const {
-  data:s,
-  error:sError
- }=
- await supabaseClient
- .from("garapan_setoran")
- .select("*")
- .eq(
-  "id",
-  id
- )
- .single();
-
-
- if(sError){
-
-  showToast(
-   "Setoran tidak ditemukan.",
-   true
-  );
-
-  return;
- }
-
-
- if(s.status!=="Menunggu"){
-
-  showToast(
-   "Setoran sudah diproses.",
-   true
-  );
-
-  return;
- }
-
-
- const {
-  data:g,
-  error:gError
- }=
- await supabaseClient
- .from("garapan_penjahit")
- .select("*")
- .eq(
-  "id",
-  s.garapan_id
- )
- .single();
-
-
- if(gError){
-
-  showToast(
-   "Garapan tidak ditemukan.",
-   true
-  );
-
-  return;
- }
-
-
- const qty=
-  Number(
-   s.jumlah_diajukan||0
-  );
-
- const current=
-  Number(
-   g.jumlah_selesai||0
-  );
-
- const order=
-  Number(
-   g.jumlah||0
-  );
-
-
- if(
-  qty<=0||
-  current+qty>order
- ){
-
-  showToast(
-   "Approval melebihi jumlah order.",
-   true
-  );
-
-  return;
- }
-
-
- const total=
-  current+qty;
-
- const newStatus=
-  total>=order
-  ?"Selesai"
-  :"Diproses";
-
-
- const {
-  error:updateError
- }=
- await supabaseClient
- .from("garapan_penjahit")
- .update({
-
-  jumlah_selesai:
-   total,
-
-  status:
-   newStatus,
-
-  updated_at:
-   new Date().toISOString()
-
- })
- .eq(
-  "id",
-  g.id
- );
-
-
- if(updateError){
-
-  showToast(
-   "Gagal update progress: "+
-   updateError.message,
-   true
-  );
-
-  return;
- }
-
-
- const {
-  error:progressError
- }=
- await supabaseClient
- .from("garapan_progress")
- .insert({
-
-  garapan_id:
-   g.id,
-
-  tambahan_selesai:
-   qty
-
- });
-
-
- if(progressError)
-  console.error(progressError);
-
-
- const {
-  error:approvalError
- }=
- await supabaseClient
- .from("garapan_setoran")
- .update({
-
-  status:
-   "Disetujui",
-
-  approved_by:
-   currentUser.id,
-
-  approved_at:
-   new Date().toISOString()
-
- })
- .eq(
-  "id",
-  id
- )
- .eq(
-  "status",
-  "Menunggu"
- );
-
-
- if(approvalError){
-
-  showToast(
-   "Progress berhasil tetapi approval gagal: "+
-   approvalError.message,
-   true
-  );
-
-  await loadAll();
-
-  return;
- }
-
-
- showToast(
-  "Approval "+
-  qty+
-  " pcs berhasil."
- );
-
- await loadAll();
-
-}
+async function approveSetoran(id){return once('setoran:'+id,async()=>{const {data,error}=await supabaseClient.rpc('kimonik_proses_setoran',{p_setoran_id:Number(id),p_jumlah_diterima:null});if(error)throw Error('Gagal menyetujui: '+error.message);showToast('Approval '+data.diterima+' pcs berhasil.');await loadAll()})}
 
 
 async function terimaSebagianSetoran(id,total){
- const raw=prompt("Dari "+total+" pcs, berapa yang DITERIMA? Contoh: 4. Sisanya dikembalikan untuk perbaikan.");
- if(raw===null)return;
- const diterima=Number(raw);
- if(!Number.isInteger(diterima)||diterima<1||diterima>=total){showToast("Masukkan jumlah diterima antara 1 sampai "+(total-1)+" pcs.",true);return}
- if(!confirm("Terima "+diterima+" pcs dan kembalikan "+(total-diterima)+" pcs untuk perbaikan?"))return;
- const {data,error}=await supabaseClient.rpc("terima_sebagian_setoran",{p_setoran_id:Number(id),p_jumlah_diterima:diterima});
- if(error){showToast("Gagal terima sebagian: "+error.message+". Jalankan SQL penjahit-terima-sebagian.sql dahulu.",true);return}
- showToast(data.diterima+" pcs diterima; "+data.perbaikan+" pcs menunggu perbaikan.");
- await loadAll();
+ const raw=prompt('Dari '+total+' pcs, berapa yang DITERIMA? Sisanya untuk perbaikan.');if(raw===null)return;
+ const qty=Number(raw);if(!Number.isSafeInteger(qty)||qty<1||qty>=total){showToast('Masukkan jumlah antara 1 sampai '+(total-1)+' pcs.',true);return}
+ if(!confirm('Terima '+qty+' pcs dan kembalikan '+(total-qty)+' pcs untuk perbaikan?'))return;
+ return once('setoran:'+id,async()=>{const {data,error}=await supabaseClient.rpc('kimonik_proses_setoran',{p_setoran_id:Number(id),p_jumlah_diterima:qty});if(error)throw Error('Gagal terima sebagian: '+error.message);showToast(data.diterima+' pcs diterima; '+data.perbaikan+' pcs untuk perbaikan.');await loadAll()});
 }
 
-async function rejectSetoran(id){
-
- const {error}=
- await supabaseClient
- .from("garapan_setoran")
- .update({
-
-  status:
-   "Ditolak"
-
- })
- .eq(
-  "id",
-  id
- )
- .eq(
-  "status",
-  "Menunggu"
- );
-
-
- if(error){
-
-  showToast(
-   "Gagal menolak: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
-
- showToast(
-  "Setoran ditolak."
- );
-
- await loadAll();
-
-}
+async function rejectSetoran(id){return once('setoran:'+id,async()=>{const {error}=await supabaseClient.rpc('kimonik_proses_setoran',{p_setoran_id:Number(id),p_jumlah_diterima:0});if(error)throw Error('Gagal menolak: '+error.message);showToast('Setoran ditolak.');await loadAll()})}
 
 
 /* =====================================================
@@ -4591,182 +3922,14 @@ async function adminSetStatus(id){
    PROGRESS
 ===================================================== */
 
-async function updateProgressDb(
- id,
- value
-){
-
- const x=
-  garapanList.find(
-   g=>
-    String(g.id)===
-    String(id)
-  );
-
- if(!x)
-  return;
-
-
- const jumlah=
-  Number(
-   x.jumlah||0
-  );
-
- const old=
-  Number(
-   x.jumlah_selesai||0
-  );
-
-
- let v=
-  Math.max(
-   0,
-   Math.min(
-    Number(value),
-    jumlah
-   )
-  );
-
-
- let status=
-  "Diproses";
-
-
- if(v===0)
-  status="Dikirim";
-
-
- if(v>=jumlah)
-  status="Selesai";
-
-
- const {error}=
- await supabaseClient
- .from("garapan_penjahit")
- .update({
-
-  jumlah_selesai:
-   v,
-
-  status,
-
-  updated_at:
-   new Date().toISOString()
-
- })
- .eq(
-  "id",
-  id
- );
-
-
- if(error){
-
-  showToast(
-   "Gagal update progress: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
-
- if(v>old){
-
-  const {
-   error:progressError
-  }=
-  await supabaseClient
-  .from("garapan_progress")
-  .insert({
-
-   garapan_id:
-    id,
-
-   tambahan_selesai:
-    v-old
-
-  });
-
-
-  if(progressError)
-   console.error(progressError);
-
- }
-
-
- showToast(
-  "Progress berhasil diperbarui."
- );
-
- await loadAll();
-
-}
+async function updateProgressDb(id,value){return once('progress:'+id,async()=>{const {error}=await supabaseClient.rpc('update_garapan_progress',{p_id:Number(id),p_jumlah_selesai:Number(value)});if(error)throw Error('Gagal update progress: '+error.message);showToast('Progress berhasil diperbarui.');await loadAll()})}
 
 
 /* =====================================================
    HAPUS
 ===================================================== */
 
-async function hapusGarapan(id){
-
- if(
-  !confirm(
-   "Yakin ingin menghapus garapan ini?"
-  )
- )
-  return;
-
-
- await supabaseClient
- .from("garapan_progress")
- .delete()
- .eq(
-  "garapan_id",
-  id
- );
-
-
- await supabaseClient
- .from("garapan_setoran")
- .delete()
- .eq(
-  "garapan_id",
-  id
- );
-
-
- const {error}=
- await supabaseClient
- .from("garapan_penjahit")
- .delete()
- .eq(
-  "id",
-  id
- );
-
-
- if(error){
-
-  showToast(
-   "Gagal menghapus: "+
-   error.message,
-   true
-  );
-
-  return;
- }
-
-
- showToast(
-  "Garapan berhasil dihapus."
- );
-
-
- await loadAll();
-
-}
+async function hapusGarapan(id){const g=garapanList.find(x=>String(x.id)===String(id));if(!g)return;const archive=!g.archived_at;if(!confirm(archive?'Arsipkan garapan ini? Riwayat setoran dan pembayaran tetap tersimpan.':'Pulihkan garapan ini dari arsip?'))return;return once('archive:'+id,async()=>{const {error}=await supabaseClient.rpc('kimonik_arsip_garapan',{p_garapan_id:Number(id),p_arsip:archive});if(error)throw Error('Gagal memproses arsip: '+error.message);showToast(archive?'Garapan berhasil diarsipkan.':'Garapan dipulihkan.');await loadAll()})}
 
 
 /* =====================================================

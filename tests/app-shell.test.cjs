@@ -46,7 +46,7 @@ async function setup(role, options = {}) {
       if(request.method()!=='GET'&&request.method()!=='HEAD')calls.push({path:url.pathname,body:request.postDataJSON()});
       if(request.method()==='HEAD'&&url.pathname.endsWith('/garapan_setoran')&&options.approvalCount!=null)return route.fulfill({status:200,headers:{'access-control-allow-origin':'*','access-control-expose-headers':'content-range','content-range':'0-0/'+options.approvalCount},body:''});
       const override=await options.backend?.(request,url);
-      if(override!==undefined)return route.fulfill({status:200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(override)});
+      if(override!==undefined)return route.fulfill({status:override?.__status||200,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(override?.__status?override.body:override)});
       let data = [];
       let status = 200;
       if(url.pathname.includes('/kimonik-login')) {
@@ -62,7 +62,7 @@ async function setup(role, options = {}) {
       } else if(url.pathname.includes('/rest/v1/master_produk') && !url.pathname.includes('variasi')) data=[{id:1,nama_produk:'Produk Uji',nama_katalog:'Produk Uji',sku:'TEST-01',kategori:'Kimono',foto_url:null}];
       else if(url.pathname.includes('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
-        if(!['admin_get_orders','admin_get_pembayaran_penjahit'].includes(name)) writes.push(name);
+        if(!['admin_get_orders','admin_get_pembayaran_penjahit','kimonik_kelengkapan_hpp'].includes(name)) writes.push(name);
       } else if(request.method() !== 'GET' && request.method() !== 'HEAD') writes.push(url.pathname);
       return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
     }
@@ -201,6 +201,8 @@ function fixtureBackend(state) {
   return async (request,url) => {
     const body=request.method()==='GET'?null:request.postDataJSON();
     const endpoint=url.pathname.split('/').pop();
+    if(endpoint==='kimonik_kelengkapan_hpp')return {produk_tanpa_hpp:1258,order_tanpa_snapshot:4,shopee_tanpa_hpp:43,qty_belum_diverifikasi:41};
+    if(endpoint==='kimonik_bayar_penjahit'){const row={id:100,penjahit_user_id:body.p_penjahit_user_id,periode_mulai:body.p_periode_mulai,periode_selesai:body.p_periode_selesai,jumlah_dibayar:body.p_jumlah,catatan:body.p_catatan,paid_by:id,request_id:body.p_request_id};state.garapan_pembayaran.push(row);return row;}
     if(endpoint==='admin_get_orders')return state.orders||[];
     if(endpoint==='admin_update_order_note') {state.orders.find(o=>o.id===body.p_order_id).catatan_admin=body.p_catatan;return {success:true};}
     if(endpoint==='admin_update_order_status') {state.orders.find(o=>o.id===body.p_order_id).status=body.p_status;return {success:true};}
@@ -224,7 +226,7 @@ function fixtureBackend(state) {
     }
     if(request.method()==='PATCH'){for(const row of rows.filter(matches))Object.assign(row,body);return [];}
     if(request.method()==='DELETE'){state[endpoint]=rows.filter(row=>!matches(row));return [];}
-    rows=rows.filter(matches);
+    rows=rows.filter(matches);if(url.searchParams.has('limit'))rows=rows.slice(Number(url.searchParams.get('offset')||0),Number(url.searchParams.get('offset')||0)+Number(url.searchParams.get('limit')));
     return request.headers().accept?.includes('vnd.pgrst.object')?(rows[0]||null):rows;
   };
 }
@@ -379,7 +381,7 @@ test('cross-menu changes refresh clean views while preserving unsaved expense dr
     const hpp=await t.menu('hpp');
     await hpp.locator('#product').selectOption('1');
     await hpp.locator('#history').getByText('Belum ada HPP. Silakan isi dan simpan.').waitFor();
-    await hpp.locator('#bahan').fill('90000');
+    await hpp.locator('#bahan').fill('90000');for(const field of ['jahit','aksesoris','lainnya'])await hpp.locator('#'+field).fill('0');
     t.page.once('dialog',d=>d.accept());
     await hpp.locator('#saveBtn').click();
     await hpp.locator('#status').getByText('Versi HPP baru berhasil disimpan.').waitFor();
@@ -460,4 +462,44 @@ test('black dashboard uses live-query results for active orders, paid totals, pr
     if(process.env.KIMONIK_TEST_SCREENSHOTS)await t.page.screenshot({path:process.env.KIMONIK_TEST_SCREENSHOTS+'/kimonik-black-dashboard-mobile.png'});
     assert.deepEqual(t.errors,[]);
   } finally {await t.context.close();}
+});
+
+test('payments: double click sends one RPC and uncertain retry keeps the same request ID',async()=>{
+ const tailor={id:'22222222-2222-4222-8222-222222222222',nama:'Penjahit Uji',role:'penjahit'};
+ const state={garapan_penjahit:[{id:100,produk:'Kimono Uji',jumlah:10,jumlah_selesai:5,harga_per_pcs:99000,penjahit:tailor.nama,penjahit_user_id:tailor.id,status:'Diproses'}],garapan_setoran:[{id:200,garapan_id:100,status:'Disetujui',user_id:tailor.id,jumlah_diajukan:5,harga_per_pcs_snapshot:20000,approved_at:new Date().toISOString()}],garapan_pembayaran:[]};
+ const fallback=fixtureBackend(state);let fail=true,count=0;
+ const t=await setup('owner',{people:[tailor],backend:async(req,url)=>{if(url.pathname.endsWith('/kimonik_bayar_penjahit')){count++;await new Promise(r=>setTimeout(r,250));if(fail)return {__status:500,body:{message:'Jaringan uji terputus'}};}return fallback(req,url)}});
+ try{await t.login('/admin.html#/penjahit');const m=t.page.locator('section.feature-module:visible');await m.getByRole('button',{name:'TOTALAN MINGGUAN',exact:true}).click();await m.locator('#totalanContent').getByRole('button',{name:'Bayar',exact:true}).click();assert.equal(await m.locator('#paymentAmount').inputValue(),'100000');
+ await m.getByRole('button',{name:'Simpan Pembayaran',exact:true}).evaluate(b=>{b.click();b.click()});await m.locator('#toast').getByText(/Jaringan uji terputus/).waitFor();assert.equal(count,1);assert.equal(state.garapan_pembayaran.length,0);
+ fail=false;await m.getByRole('button',{name:'Simpan Pembayaran',exact:true}).click();await m.locator('#paymentModal').waitFor({state:'hidden'});const calls=t.calls.filter(c=>c.path.endsWith('/kimonik_bayar_penjahit'));assert.equal(calls.length,2);assert.equal(calls[0].body.p_request_id,calls[1].body.p_request_id);assert.equal(state.garapan_pembayaran.length,1);assert.equal(t.calls.filter(c=>c.path.endsWith('/garapan_pembayaran')&&c.body).length,0);assert.deepEqual(t.errors,[]);
+ }finally{await t.context.close()}
+});
+
+test('approval: server failure leaves progress unchanged and never performs separate table writes',async()=>{
+ const state={garapan_penjahit:[{id:100,produk:'Kimono Uji',jumlah:10,jumlah_selesai:0,harga_per_pcs:20000,penjahit:'Uji',status:'Dikirim'}],garapan_setoran:[{id:200,garapan_id:100,user_id:id,jumlah_diajukan:2,status:'Menunggu'}],garapan_pembayaran:[]};const fallback=fixtureBackend(state);
+ const t=await setup('owner',{backend:async(req,url)=>url.pathname.endsWith('/kimonik_proses_setoran')?{__status:500,body:{message:'Transaksi dibatalkan'}}:fallback(req,url)});
+ try{await t.login('/admin.html#/penjahit');const m=t.page.locator('section.feature-module:visible');await m.getByRole('button',{name:'Approve 2 pcs',exact:true}).evaluate(b=>{b.click();b.click()});await m.locator('#toast').getByText(/Transaksi dibatalkan/).waitFor();assert.equal(state.garapan_penjahit[0].jumlah_selesai,0);assert.equal(state.garapan_setoran[0].status,'Menunggu');assert.equal(t.calls.filter(c=>c.path.endsWith('/kimonik_proses_setoran')).length,1);assert.equal(t.calls.filter(c=>/\/(garapan_penjahit|garapan_setoran|garapan_progress)$/.test(c.path)).length,0);assert.deepEqual(t.errors,[])}finally{await t.context.close()}
+});
+
+test('all 1288 HPP products remain searchable; mass input paginates and preserves edits',async()=>{
+ const products=Array.from({length:1288},(_,i)=>({id:i+1,nama_produk:'Produk '+String(i+1).padStart(4,'0'),sku:'SKU-'+(i+1)}));
+ const state={master_produk:products,master_hpp_produk:[]};const t=await setup('owner',{backend:fixtureBackend(state)});
+ try{await t.login('/admin.html#/hpp');let m=t.page.locator('section.feature-module:visible');await m.locator('#productMsg').getByText(/1288 produk tersedia/).waitFor();await m.locator('#productSearch').fill('SKU-1288');await m.locator('#product').selectOption('1288');assert.equal(await m.locator('#product').inputValue(),'1288');await m.locator('#history').getByText(/Belum ada HPP/).waitFor();assert.equal(await m.locator('#jahit').inputValue(),'');
+ m=await t.menu('hpp-massal');await m.locator('#pageInfo').getByText(/Halaman 1 \/ 26/).waitFor();assert.equal(await m.locator('#rows tr').count(),50);await m.locator('[data-id="1"][data-i="0"]').fill('123');await m.locator('#next').click();assert.equal(await m.locator('#rows tr').count(),50);await m.locator('#prev').click();assert.equal(await m.locator('[data-id="1"][data-i="0"]').inputValue(),'123');await m.locator('#search').fill('SKU-1288');assert.equal(await m.locator('#rows tr').count(),1);assert.match(await m.locator('#rows').innerText(),/Produk 1288/);assert.deepEqual(t.errors,[]);
+ }finally{await t.context.close()}
+});
+
+test('Shopee product choices search past row 1000 without rendering every option on every item',async()=>{
+ const state={master_produk:Array.from({length:1288},(_,i)=>({id:i+1,nama_produk:'Produk '+(i+1),sku:'SKU-'+(i+1)})),shopee_item_produk:[{id:7,no_pesanan:'TEST',nama_produk_shopee:'Uji',jumlah:1,produk_id:null,hpp_snapshot:null}]};const t=await setup('owner',{backend:fixtureBackend(state)});
+ try{await t.login('/admin.html#/hpp-shopee');const m=t.page.locator('section.feature-module:visible');await m.locator('[data-product-search="7"]').waitFor();assert.ok(await m.locator('#p7 option').count()<=32);await m.locator('[data-product-search="7"]').fill('SKU-1288');await m.locator('#p7').selectOption('1288');assert.equal(await m.locator('#p7').inputValue(),'1288');assert.deepEqual(t.errors,[])}finally{await t.context.close()}
+});
+
+test('archives preserve financial history and offer restore without deleting rows',async()=>{
+ const state={garapan_penjahit:[{id:100,produk:'Kimono Arsip',jumlah:2,jumlah_selesai:2,harga_per_pcs:20000,penjahit:'Uji',status:'Selesai'}],garapan_setoran:[],garapan_pembayaran:[]};const fallback=fixtureBackend(state);const t=await setup('owner',{backend:async(req,url)=>{if(url.pathname.endsWith('/kimonik_arsip_garapan')){const b=req.postDataJSON();state.garapan_penjahit[0].archived_at=b.p_arsip?new Date().toISOString():null;return state.garapan_penjahit[0]}return fallback(req,url)}});
+ try{await t.login('/admin.html#/penjahit');const m=t.page.locator('section.feature-module:visible');await m.locator('#adminGarapan').getByRole('button',{name:'Arsipkan',exact:true}).waitFor();t.page.once('dialog',d=>d.accept());await m.locator('#adminGarapan').getByRole('button',{name:'Arsipkan',exact:true}).click();await m.locator('#adminGarapan').getByText('Data tidak ditemukan.').waitFor();await m.locator('#adminGarapanFilter').selectOption('arsip');await m.locator('#adminGarapan').getByRole('button',{name:'Pulihkan',exact:true}).waitFor();assert.equal(state.garapan_penjahit.length,1);t.page.once('dialog',d=>d.accept());await m.locator('#adminGarapan').getByRole('button',{name:'Pulihkan',exact:true}).click();await m.locator('#adminGarapanFilter').selectOption('all');await m.locator('#adminGarapan').getByRole('button',{name:'Arsipkan',exact:true}).waitFor();assert.equal(state.garapan_penjahit.length,1);assert.deepEqual(t.errors,[])}finally{await t.context.close()}
+});
+
+test('owner backup downloads complete paginated tables and validates the file without database writes',async()=>{
+ const tables=['profiles','customers','master_produk','master_produk_variasi','master_hpp_produk','orders','order_items','order_item_hpp','garapan_penjahit','garapan_progress','garapan_setoran','garapan_pembayaran','pembukuan_pengeluaran','shopee_fee_pesanan','shopee_import_batch','shopee_import','shopee_item_produk'];const state=Object.fromEntries(tables.map(t=>[t,[]]));delete state.profiles;state.master_produk=Array.from({length:1288},(_,i)=>({id:i+1,sku:'SKU-'+i}));state.shopee_fee_pesanan=[{no_pesanan:'TEST-1'}];const t=await setup('owner',{backend:fixtureBackend(state)});
+ try{await t.login('/admin.html#/cadangan');const m=t.page.locator('section.feature-module:visible');await m.locator('#quality').getByText(/1258 produk tanpa HPP/).waitFor();const download=t.page.waitForEvent('download');await m.locator('#backup').click();const d=await download;const file=await d.path();const x=JSON.parse(fs.readFileSync(file,'utf8'));assert.equal(x.counts.master_produk,1288);assert.equal(x.counts.shopee_fee_pesanan,1);assert.equal(Object.keys(x.tables).length,17);await m.locator('#checkFile').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:fs.readFileSync(file)});await m.locator('#checkStatus').getByText(/Struktur valid/).waitFor();assert.deepEqual(t.errors,[]);assert.equal(t.calls.filter(c=>c.body&&!/kimonik-login|kimonik_kelengkapan_hpp|admin_get_orders/.test(c.path)).length,0)}finally{await t.context.close()}
 });

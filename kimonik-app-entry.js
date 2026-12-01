@@ -15,6 +15,7 @@
     {id:'import-shopee', file:'import-shopee.html', title:'Impor Shopee', icon:'↥', roles:owner},
     {id:'pembukuan', file:'pembukuan.html', title:'Pembukuan', icon:'▤', roles:owner},
     {id:'akun', file:'manajemen-akun.html', title:'Manajemen Akun', icon:'♙', roles:owner},
+    {id:'cadangan', file:'cadangan.html', title:'Cadangan & Kelengkapan', icon:'▤', roles:owner},
     {id:'audit', file:'dashboard-admin.html', anchor:'audit', title:'Audit Data', icon:'⌕', roles:team}
   ];
   const base = new URL('.', location.href);

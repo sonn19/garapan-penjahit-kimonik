@@ -1,4 +1,4 @@
-import {premium} from './theme.js?v=20261201-black1';
+import {premium} from './theme.js?v=20261201-fix1';
 
 // All modules share the shell's one SDK client, auth subscription and library cache.
 const libraries = new Map();
