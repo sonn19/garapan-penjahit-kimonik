@@ -1,4 +1,4 @@
-import {createModule} from './app/module-runtime.js?v=20261201-fix1';
+import {createModule} from './app/module-runtime.js?v=20261201-hpp1';
 import {iconMarkup} from './app/icons.js';
 
 // One document, one Supabase client, lazy ES-module controllers.
@@ -59,18 +59,18 @@ import {iconMarkup} from './app/icons.js';
     $('account-avatar').textContent=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   }
   const loaders = {
-    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-fix1'),
-    owner:()=>import('./app/modules/owner.js?v=20261201-fix1'),
-    order:()=>import('./app/modules/order.js?v=20261201-fix1'),
-    produk:()=>import('./app/modules/produk.js?v=20261201-fix1'),
-    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-fix1'),
-    hpp:()=>import('./app/modules/hpp.js?v=20261201-fix1'),
-    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-fix1'),
-    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-fix1'),
-    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-fix1'),
-    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-fix1'),
-    cadangan:()=>import('./app/modules/cadangan.js?v=20261201-fix1'),
-    akun:()=>import('./app/modules/akun.js?v=20261201-fix1')
+    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-hpp1'),
+    owner:()=>import('./app/modules/owner.js?v=20261201-hpp1'),
+    order:()=>import('./app/modules/order.js?v=20261201-hpp1'),
+    produk:()=>import('./app/modules/produk.js?v=20261201-hpp1'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261201-hpp1'),
+    hpp:()=>import('./app/modules/hpp.js?v=20261201-hpp1'),
+    'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-hpp1'),
+    'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-hpp1'),
+    'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-hpp1'),
+    pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-hpp1'),
+    cadangan:()=>import('./app/modules/cadangan.js?v=20261201-hpp1'),
+    akun:()=>import('./app/modules/akun.js?v=20261201-hpp1')
   };
   function reportError(error) {
     $('route-notice').hidden=false;
