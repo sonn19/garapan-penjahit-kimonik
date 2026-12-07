@@ -70,7 +70,7 @@ import {iconMarkup} from './app/icons.js';
     'import-shopee':()=>import('./app/modules/import-shopee.js?v=20261201-hpp1'),
     pembukuan:()=>import('./app/modules/pembukuan.js?v=20261201-hpp1'),
     cadangan:()=>import('./app/modules/cadangan.js?v=20261201-hpp1'),
-    akun:()=>import('./app/modules/akun.js?v=20261201-hpp1')
+    akun:()=>import('./app/modules/akun.js?v=20261207-pw8')
   };
   function reportError(error) {
     $('route-notice').hidden=false;
