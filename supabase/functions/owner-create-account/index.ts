@@ -32,7 +32,8 @@ Deno.serve(async (req) => {
     if (targetError || !target || !["admin","penjahit"].includes(target.role)) return respond(403, { error: "Akun tidak dapat diubah" });
     if (payload.action === "reset_password") {
       const password = String(payload.password ?? "");
-      if (password.length < 10 || password.length > 128) return respond(400, { error: "Password harus 10-128 karakter" });
+      const minLength = target.role === "penjahit" ? 8 : 10;
+      if (password.length < minLength || password.length > 128) return respond(400, { error: `Password harus ${minLength}-128 karakter` });
       const { error } = await admin.auth.admin.updateUserById(userId, { password });
       if (error) return respond(500, { error: "Gagal mereset password" });
       return respond(200, { ok: true });
@@ -67,9 +68,9 @@ Deno.serve(async (req) => {
   const role = String(payload.role ?? "");
   const email = String(payload.email ?? "").trim().toLowerCase();
   if (nama.length < 2 || nama.length > 100 || !/^[a-z0-9_]{3,30}$/.test(username) ||
-      password.length < 10 || !["admin", "penjahit"].includes(role) ||
+      password.length < (role === "penjahit" ? 8 : 10) || password.length > 128 || !["admin", "penjahit"].includes(role) ||
       !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return respond(400, { error: "Periksa nama, username, email, peran dan password (minimal 10 karakter)" });
+    return respond(400, { error: `Periksa nama, username, email, peran dan password (minimal ${role === "penjahit" ? 8 : 10} karakter)` });
   }
   const { data: existing, error: existingError } = await admin.from("profiles").select("id").ilike("username", username).limit(1);
   if (existingError) return respond(500, { error: "Gagal memeriksa username" });
