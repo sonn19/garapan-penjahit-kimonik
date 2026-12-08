@@ -503,3 +503,38 @@ test('owner backup downloads complete paginated tables and validates the file wi
  const tables=['profiles','customers','master_produk','master_produk_variasi','master_hpp_produk','orders','order_items','order_item_hpp','garapan_penjahit','garapan_progress','garapan_setoran','garapan_pembayaran','pembukuan_pengeluaran','shopee_fee_pesanan','shopee_import_batch','shopee_import','shopee_item_produk'];const state=Object.fromEntries(tables.map(t=>[t,[]]));delete state.profiles;state.master_produk=Array.from({length:1288},(_,i)=>({id:i+1,sku:'SKU-'+i}));state.shopee_fee_pesanan=[{no_pesanan:'TEST-1'}];const t=await setup('owner',{backend:fixtureBackend(state)});
  try{await t.login('/admin.html#/cadangan');const m=t.page.locator('section.feature-module:visible');await m.locator('#quality').getByText(/1258 produk tanpa HPP/).waitFor();const download=t.page.waitForEvent('download');await m.locator('#backup').click();const d=await download;const file=await d.path();const x=JSON.parse(fs.readFileSync(file,'utf8'));assert.equal(x.counts.master_produk,1288);assert.equal(x.counts.shopee_fee_pesanan,1);assert.equal(Object.keys(x.tables).length,17);await m.locator('#checkFile').setInputFiles({name:'backup.json',mimeType:'application/json',buffer:fs.readFileSync(file)});await m.locator('#checkStatus').getByText(/Struktur valid/).waitFor();assert.deepEqual(t.errors,[]);assert.equal(t.calls.filter(c=>c.body&&!/kimonik-login|kimonik_kelengkapan_hpp|admin_get_orders/.test(c.path)).length,0)}finally{await t.context.close()}
 });
+
+test('Thursday 17:00 WIB: totalan opens closing period and pays that same period', async () => {
+  const tailor={id:'22222222-2222-4222-8222-222222222222',nama:'Penjahit Uji',role:'penjahit'};
+  const state={
+    garapan_penjahit:[{id:100,produk:'Kimono Uji',jumlah:10,jumlah_selesai:5,harga_per_pcs:99000,penjahit:tailor.nama,penjahit_user_id:tailor.id,status:'Diproses'}],
+    garapan_setoran:[
+      {id:200,garapan_id:100,status:'Disetujui',user_id:tailor.id,jumlah_diajukan:2,harga_per_pcs_snapshot:20000,approved_at:'2026-12-10T16:59:59+07:00'},
+      {id:201,garapan_id:100,status:'Disetujui',user_id:tailor.id,jumlah_diajukan:3,harga_per_pcs_snapshot:20000,approved_at:'2026-12-10T17:00:00+07:00'},
+    ],
+    garapan_pembayaran:[]
+  };
+  const t=await setup('owner',{people:[tailor],backend:fixtureBackend(state)});
+  try {
+    await t.login('/admin.html#/penjahit');
+    await t.page.clock.setFixedTime(new Date('2026-12-10T17:05:00+07:00'));
+    const m=t.page.locator('section.feature-module:visible');
+    await m.getByRole('button',{name:'TOTALAN MINGGUAN',exact:true}).click();
+    await m.locator('#totalanModal').waitFor({state:'visible'});
+    assert.match(await m.locator('#totalanPeriod').innerText(),/03\/12\/2026.*10\/12\/2026 17\.00 WIB/);
+    await m.locator('#totalanContent').getByRole('button',{name:'Bayar',exact:true}).click();
+    assert.equal(await m.locator('#paymentAmount').inputValue(),'40000');
+    await m.getByRole('button',{name:'Simpan Pembayaran',exact:true}).click();
+    await m.locator('#paymentModal').waitFor({state:'hidden'});
+    const mPay=t.calls.filter(c=>c.path.endsWith('/kimonik_bayar_penjahit'));
+    assert.equal(mPay.length,1);
+    assert.equal(mPay[0].body.p_periode_mulai,'2026-12-03');
+    assert.equal(mPay[0].body.p_periode_selesai,'2026-12-09');
+    assert.equal(mPay[0].body.p_jumlah,40000);
+    await m.locator('#totalanContent').getByText('Lunas',{exact:true}).waitFor();
+    await m.getByRole('button',{name:'Periode berjalan',exact:true}).click();
+    await m.locator('#totalanContent').getByRole('button',{name:'Bayar',exact:true}).click();
+    assert.equal(await m.locator('#paymentAmount').inputValue(),'60000');
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.context.close(); }
+});

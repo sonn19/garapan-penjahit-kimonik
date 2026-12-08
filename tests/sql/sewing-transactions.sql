@@ -2,7 +2,7 @@
 -- JWT subject is selected from existing profiles; no account/password changes.
 BEGIN;
 DO $$
-DECLARE owner_id uuid;tailor_id uuid;other_id uuid;g_id bigint:=-910000001;s_id bigint;r jsonb;r2 jsonb;token uuid:=gen_random_uuid();startdate date;before_pay numeric;earned numeric;balance numeric;rejected boolean;checks integer:=0;
+DECLARE owner_id uuid;tailor_id uuid;other_id uuid;g_id bigint:=-910000001;s_id bigint;r jsonb;r2 jsonb;token uuid:=gen_random_uuid();startdate date;start_at timestamptz;end_at timestamptz;before_pay numeric;earned numeric;balance numeric;rejected boolean;checks integer:=0;
 BEGIN
  SELECT id INTO owner_id FROM public.profiles WHERE lower(trim(role))='owner' LIMIT 1;
  SELECT id INTO tailor_id FROM public.profiles WHERE lower(trim(role))='penjahit' ORDER BY id LIMIT 1;
@@ -31,8 +31,11 @@ BEGIN
  rejected:=false;BEGIN UPDATE public.garapan_penjahit SET penjahit_user_id=other_id WHERE id=g_id;EXCEPTION WHEN OTHERS THEN rejected:=true;END;
  IF NOT rejected THEN RAISE EXCEPTION 'Reassignment erased payee history'; END IF;checks:=checks+1;
  startdate:=(now() AT TIME ZONE 'Asia/Jakarta')::date;startdate:=startdate-((extract(dow FROM startdate)::int-4+7)%7);
+ IF startdate>=DATE '2026-12-10' AND (now() AT TIME ZONE 'Asia/Jakarta') < (startdate+TIME '17:00') THEN startdate:=startdate-7; END IF;
+ start_at:=(startdate+CASE WHEN startdate>=DATE '2026-12-10' THEN TIME '17:00' ELSE TIME '00:00' END) AT TIME ZONE 'Asia/Jakarta';
+ end_at:=(startdate+7+CASE WHEN startdate+7>=DATE '2026-12-10' THEN TIME '17:00' ELSE TIME '00:00' END) AT TIME ZONE 'Asia/Jakarta';
  SELECT coalesce(sum(jumlah_dibayar),0) INTO before_pay FROM public.garapan_pembayaran WHERE penjahit_user_id=tailor_id AND periode_mulai=startdate AND periode_selesai=startdate+6;
- SELECT coalesce(sum(s.jumlah_diajukan*s.harga_per_pcs_snapshot),0) INTO earned FROM public.garapan_setoran s JOIN public.garapan_penjahit g ON g.id=s.garapan_id WHERE coalesce(g.penjahit_user_id,s.user_id)=tailor_id AND s.status='Disetujui' AND s.approved_at>=startdate::timestamp AT TIME ZONE 'Asia/Jakarta' AND s.approved_at<(startdate+7)::timestamp AT TIME ZONE 'Asia/Jakarta';
+ SELECT coalesce(sum(s.jumlah_diajukan*s.harga_per_pcs_snapshot),0) INTO earned FROM public.garapan_setoran s JOIN public.garapan_penjahit g ON g.id=s.garapan_id WHERE coalesce(g.penjahit_user_id,s.user_id)=tailor_id AND s.status='Disetujui' AND s.approved_at>=start_at AND s.approved_at<end_at;
  balance:=earned-before_pay;
  -- Only a rollback fixture is paid; using current aggregate also exercises existing balances safely.
  IF balance<=0 THEN RAISE EXCEPTION 'Fixture expected a payable balance'; END IF;
