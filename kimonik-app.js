@@ -59,7 +59,7 @@ import {iconMarkup} from './app/icons.js';
     $('account-avatar').textContent=name.trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase();
   }
   const loaders = {
-    dashboard:()=>import('./app/modules/dashboard.js?v=20261201-hpp1'),
+    dashboard:()=>import('./app/modules/dashboard.js?v=20261208-quick1'),
     owner:()=>import('./app/modules/owner.js?v=20261201-hpp1'),
     order:()=>import('./app/modules/order.js?v=20261201-hpp1'),
     produk:()=>import('./app/modules/produk.js?v=20261201-hpp1'),

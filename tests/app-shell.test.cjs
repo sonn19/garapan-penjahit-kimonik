@@ -593,3 +593,24 @@ test('tailor weekly slip: own work only, cutoff, partial payment and print', asy
     assert.deepEqual(t.errors,[]);
   } finally { await t.context.close(); }
 });
+
+test('admin mobile dashboard has one-tap access to tailor work without reload', async () => {
+  const t=await setup('admin',{viewport:{width:390,height:844}});
+  try {
+    await t.login('/admin.html');
+    await t.page.waitForURL('**/admin.html#/dashboard');
+    const dashboard=t.page.locator('section.feature-module[data-module="dashboard"]:visible');
+    const shortcut=dashboard.getByRole('link',{name:'Garapan Penjahit',exact:true});
+    await shortcut.waitFor({state:'visible'});
+    const rect=await shortcut.boundingBox();
+    assert.ok(rect.y<400 && rect.height>=44 && rect.x+rect.width<=390);
+    const documents=t.requests.filter(r=>r.type==='document').length;
+    await shortcut.click();
+    await t.page.waitForURL('**/admin.html#/penjahit');
+    const tailor=t.page.locator('section.feature-module[data-module="penjahit"]:visible');
+    await tailor.getByRole('heading',{name:'Tambah Garapan',exact:true}).waitFor({state:'visible'});
+    assert.equal(t.page.context().pages().length,1);
+    assert.equal(t.requests.filter(r=>r.type==='document').length,documents);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.context.close(); }
+});
