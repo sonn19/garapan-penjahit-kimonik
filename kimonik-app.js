@@ -63,7 +63,7 @@ import {iconMarkup} from './app/icons.js';
     owner:()=>import('./app/modules/owner.js?v=20261201-hpp1'),
     order:()=>import('./app/modules/order.js?v=20261201-hpp1'),
     produk:()=>import('./app/modules/produk.js?v=20261201-hpp1'),
-    penjahit:()=>import('./app/modules/penjahit.js?v=20261208-totalan17'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261208-slip1'),
     hpp:()=>import('./app/modules/hpp.js?v=20261201-hpp1'),
     'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-hpp1'),
     'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-hpp1'),

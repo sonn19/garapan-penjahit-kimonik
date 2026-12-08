@@ -538,3 +538,58 @@ test('Thursday 17:00 WIB: totalan opens closing period and pays that same period
     assert.deepEqual(t.errors,[]);
   } finally { await t.context.close(); }
 });
+
+test('tailor weekly slip: own work only, cutoff, partial payment and print', async () => {
+  const other='22222222-2222-4222-8222-222222222222';
+  const state={
+    garapan_penjahit:[
+      {id:301,produk:'Kimono Sendiri',sku:'K-01',jumlah:12,jumlah_selesai:5,harga_per_pcs:99999,penjahit_user_id:id,status:'Diproses'},
+      {id:302,produk:'Pekerjaan Akun Lain',jumlah:10,jumlah_selesai:1,harga_per_pcs:100000,penjahit_user_id:other,status:'Diproses'},
+    ],
+    garapan_setoran:[
+      {id:501,garapan_id:301,status:'Disetujui',user_id:id,jumlah_diajukan:2,harga_per_pcs_snapshot:20000,approved_at:'2026-12-08T15:00:00+07:00'},
+      {id:502,garapan_id:301,status:'Disetujui',user_id:id,jumlah_diajukan:3,harga_per_pcs_snapshot:20000,approved_at:'2026-12-10T16:59:59+07:00'},
+      {id:503,garapan_id:301,status:'Disetujui',user_id:id,jumlah_diajukan:1,harga_per_pcs_snapshot:null,approved_at:'2026-12-10T17:00:00+07:00'},
+      {id:504,garapan_id:301,status:'Menunggu',user_id:id,jumlah_diajukan:1,harga_per_pcs_snapshot:50000,approved_at:'2026-12-10T16:00:00+07:00'},
+      {id:505,garapan_id:302,status:'Disetujui',user_id:other,jumlah_diajukan:1,harga_per_pcs_snapshot:100000,approved_at:'2026-12-10T16:00:00+07:00'},
+    ],
+    garapan_pembayaran:[
+      {id:601,penjahit_user_id:id,periode_mulai:'2026-12-03',periode_selesai:'2026-12-09',jumlah_dibayar:25000},
+      {id:602,penjahit_user_id:other,periode_mulai:'2026-12-03',periode_selesai:'2026-12-09',jumlah_dibayar:90000},
+    ]
+  };
+  // Deliberately ignore fixture filters to independently exercise slip isolation.
+  const t=await setup('penjahit',{viewport:{width:390,height:844},backend:(req,url)=>{
+    const table=url.pathname.split('/').pop();
+    return url.pathname.startsWith('/rest/v1/')&&Object.hasOwn(state,table)?state[table]:undefined;
+  }});
+  try {
+    await t.login('/admin.html#/penjahit');
+    await t.page.clock.setFixedTime(new Date('2026-12-10T17:05:00+07:00'));
+    const m=t.page.locator('section.feature-module:visible');
+    const body=m.locator('#weeklySlipBody');
+    await m.getByRole('button',{name:'Terakhir ditutup',exact:true}).click();
+    const raw=await body.innerText();
+    assert.match(raw,/Rp\s*75\.000/);
+    assert.match(raw,/Rp\s*100\.000/);
+    assert.match(raw,/Rp\s*25\.000/);
+    assert.match(raw,/08\/12\/2026/);
+    assert.match(raw,/10\/12\/2026/);
+    assert.doesNotMatch(raw,/Pekerjaan Akun Lain|99\.999|90\.000|50\.000/);
+    assert.equal(await body.locator('.km-slip-row').count(),2);
+    for(const [table,key] of [['garapan_penjahit','penjahit_user_id'],['garapan_setoran','user_id'],['garapan_pembayaran','penjahit_user_id']]){
+      assert(t.requests.some(x=>{const url=new URL(x.url);return url.pathname.endsWith('/'+table)&&url.searchParams.get(key)==='eq.'+id;}),table+' is filtered by current user');
+    }
+    const popupPromise=t.page.waitForEvent('popup');
+    await m.getByRole('button',{name:'Cetak / Simpan PDF',exact:true}).click();
+    const popup=await popupPromise;
+    assert.match(await popup.locator('body').innerText(),/Rp\s*75\.000/);
+    assert.doesNotMatch(await popup.locator('body').innerText(),/Pekerjaan Akun Lain/);
+    await popup.close();
+    await m.getByRole('button',{name:'Periode berjalan',exact:true}).click();
+    assert.match(await body.innerText(),/Nominal perlu dicek admin/);
+    assert.equal(await m.locator('#weeklySlipPrint').isVisible(),false);
+    assert.equal(t.calls.filter(c=>c.path.includes('kimonik_bayar_penjahit')).length,0);
+    assert.deepEqual(t.errors,[]);
+  } finally { await t.context.close(); }
+});
