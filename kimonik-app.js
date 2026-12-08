@@ -61,9 +61,9 @@ import {iconMarkup} from './app/icons.js';
   const loaders = {
     dashboard:()=>import('./app/modules/dashboard.js?v=20261208-quick1'),
     owner:()=>import('./app/modules/owner.js?v=20261201-hpp1'),
-    order:()=>import('./app/modules/order.js?v=20261201-hpp1'),
+    order:()=>import('./app/modules/order.js?v=20261208-ops1'),
     produk:()=>import('./app/modules/produk.js?v=20261201-hpp1'),
-    penjahit:()=>import('./app/modules/penjahit.js?v=20261208-slip1'),
+    penjahit:()=>import('./app/modules/penjahit.js?v=20261208-ops1'),
     hpp:()=>import('./app/modules/hpp.js?v=20261201-hpp1'),
     'hpp-massal':()=>import('./app/modules/hpp-massal.js?v=20261201-hpp1'),
     'hpp-shopee':()=>import('./app/modules/hpp-shopee.js?v=20261201-hpp1'),
@@ -243,7 +243,7 @@ import {iconMarkup} from './app/icons.js';
       const response=await fetch(input,init);
       const url=new URL(typeof input==='string'?input:input.url);
       const method=(init?.method||'GET').toUpperCase();
-      const readRpc=['kimonik_kelengkapan_hpp','admin_get_orders','admin_get_pembayaran_penjahit','get_katalog_kimonik'];
+      const readRpc=['kimonik_kelengkapan_hpp','admin_get_orders','admin_get_pembayaran_penjahit','get_katalog_kimonik','kimonik_stock_workbench','kimonik_fulfillment_queue'];
       const writes=method!=='GET'&&method!=='HEAD'&&((url.pathname.startsWith('/rest/v1/')&&!readRpc.includes(url.pathname.split('/').pop()))||(url.pathname.startsWith('/functions/v1/')&&!url.pathname.endsWith('/kimonik-login')));
       if(response.ok&&writes)for(const [key,item] of modules)if(key!==activeKey)item.stale=true;
       return response;

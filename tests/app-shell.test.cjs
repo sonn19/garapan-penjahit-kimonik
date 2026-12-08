@@ -62,7 +62,7 @@ async function setup(role, options = {}) {
       } else if(url.pathname.includes('/rest/v1/master_produk') && !url.pathname.includes('variasi')) data=[{id:1,nama_produk:'Produk Uji',nama_katalog:'Produk Uji',sku:'TEST-01',kategori:'Kimono',foto_url:null}];
       else if(url.pathname.includes('/rest/v1/rpc/')) {
         const name = url.pathname.split('/').pop();
-        if(!['admin_get_orders','admin_get_pembayaran_penjahit','kimonik_kelengkapan_hpp'].includes(name)) writes.push(name);
+        if(!['admin_get_orders','admin_get_pembayaran_penjahit','kimonik_kelengkapan_hpp','kimonik_fulfillment_queue','kimonik_stock_workbench'].includes(name)) writes.push(name);
       } else if(request.method() !== 'GET' && request.method() !== 'HEAD') writes.push(url.pathname);
       return route.fulfill({status,contentType:'application/json',headers:{'access-control-allow-origin':'*'},body:JSON.stringify(data)});
     }
@@ -613,4 +613,79 @@ test('admin mobile dashboard has one-tap access to tailor work without reload', 
     assert.equal(t.requests.filter(r=>r.type==='document').length,documents);
     assert.deepEqual(t.errors,[]);
   } finally { await t.context.close(); }
+});
+test('admin mobile queue groups verified orders and opens the existing detail', async () => {
+  const rows = [
+    { order_id: 1, kode_order: 'KIM-READY', status: 'LUNAS', status_pembayaran: 'LUNAS', required_qty: 2, covered_qty: 2,
+      items: [{ order_item_id: 11, nama_produk: 'Kimono L', sku: 'SKU-L', required_qty: 2, covered_qty: 2 }] },
+    { order_id: 2, kode_order: 'KIM-WAIT', status: 'LUNAS', status_pembayaran: 'LUNAS', required_qty: 3, covered_qty: 1,
+      items: [{ order_item_id: 21, nama_produk: 'Kimono M', sku: 'SKU-M', required_qty: 3, covered_qty: 1 }] },
+    { order_id: 3, kode_order: 'KIM-PAID-CHECK', status: 'BARU', status_pembayaran: 'MENUNGGU_VERIFIKASI' },
+    { order_id: 4, kode_order: 'KIM-SENT', status: 'DIKIRIM', status_pembayaran: 'LUNAS', nomor_resi: 'EXP-123' },
+    { order_id: 5, kode_order: 'KIM-OLD', status: 'LUNAS', status_pembayaran: 'LUNAS', required_qty: 2, items: [] },
+  ];
+  let reads = 0;
+  const t = await setup('admin', { viewport: { width: 350, height: 740 }, backend: async (request, url) => {
+    if (url.pathname.endsWith('/kimonik_fulfillment_queue')) {
+      assert.equal(request.method(), 'GET');
+      reads++;
+      if (reads === 1) return { __status: 500, body: { message: 'temporary fixture failure' } };
+      return rows;
+    }
+    if (url.pathname.endsWith('/admin_get_orders')) {
+      return rows.map(row => ({ ...row, id: row.order_id, customer: { nama: 'Uji' }, total: 1000, items: [] }));
+    }
+  } });
+  try {
+    await t.login('/admin.html#/order');
+    const module = t.page.locator('section.feature-module[data-module="order"]:visible');
+    const queue = module.locator('#shippingQueue');
+    await queue.getByText(/belum bisa dimuat/).waitFor();
+    await queue.getByRole('button', { name: 'Perbarui antrean' }).click();
+    await queue.getByRole('button', { name: 'Siap dipacking (1)', exact: true }).waitFor();
+    assert.match(await queue.innerText(), /KIM-READY/);
+    assert.equal(await queue.evaluate(node => node.scrollWidth <= node.clientWidth), true);
+    await queue.getByRole('button', { name: 'Menunggu jahitan/barang (1)', exact: true }).click();
+    assert.match(await queue.innerText(), /Kurang 2 pcs/);
+    await queue.getByRole('button', { name: 'Buka pesanan KIM-WAIT' }).click();
+    assert.equal(await module.locator('#searchInput').inputValue(), 'KIM-WAIT');
+    assert.match(await module.locator('#ordersList').innerText(), /KIM-WAIT/);
+    assert.doesNotMatch(await module.locator('#ordersList').innerText(), /KIM-READY/);
+    await queue.getByRole('button', { name: 'Sudah dikirim (1)', exact: true }).click();
+    assert.match(await queue.innerText(), /Resi EXP-123/);
+    await queue.getByRole('button', { name: 'Perlu dicek (1)', exact: true }).click();
+    assert.match(await queue.innerText(), /Cek stok sebelum packing/);
+    await queue.getByRole('button', { name: 'Menunggu pembayaran (1)', exact: true }).click();
+    assert.match(await queue.innerText(), /Pembayaran menunggu verifikasi/);
+    assert.deepEqual(t.errors, []);
+    assert.equal(reads, 2);
+  } finally {
+    await t.context.close();
+  }
+});
+
+test('staff tailor entry point mounts allocation and payroll checks, not in worker accounts', async () => {
+  const backend=async(_req,url)=>{
+    if(url.pathname.endsWith('/kimonik_stock_workbench'))return {
+      batches:[{setoran_id:71,sku:'KIM-L',produk:'Kimono Uji L',penjahit:'Penjahit Uji',
+       approved_at:'2026-12-08T14:00:00+07:00',accepted_qty:4,remaining_qty:4,eligible:true,issue:null}],
+      pending_items:[]
+    };
+  };
+  const admin=await setup('admin',{viewport:{width:390,height:844},backend});
+  const tailor=await setup('penjahit',{backend});
+  try{
+    await admin.login('/admin.html#/penjahit');
+    const a=admin.page.locator('section.feature-module[data-module="penjahit"]:visible');
+    await a.getByRole('heading',{name:'Alokasi Jahitan dan Stok',exact:true}).waitFor({state:'visible'});
+    await a.getByRole('option',{name:/Kimono Uji L/}).waitFor({state:'attached'});
+    await a.getByRole('heading',{name:'Cek Totalan Kamis',exact:true}).waitFor({state:'visible'});
+    await tailor.login('/admin.html#/penjahit');
+    const p=tailor.page.locator('section.feature-module[data-module="penjahit"]:visible');
+    await p.getByRole('heading',{name:'Slip Upah Mingguan',exact:true}).waitFor({state:'visible'});
+    assert.equal(await p.getByRole('heading',{name:'Alokasi Jahitan dan Stok',exact:true}).count(),0);
+    assert.equal(tailor.requests.some(r=>r.url.endsWith('/kimonik_stock_workbench')),false);
+    assert.deepEqual(admin.errors,[]);
+    assert.deepEqual(tailor.errors,[]);
+  } finally {await admin.context.close();await tailor.context.close();}
 });
